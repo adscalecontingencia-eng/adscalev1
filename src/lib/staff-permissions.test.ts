@@ -21,4 +21,9 @@ describe('canStaffOpen', () => {
   it('admins open everything', () => {
     expect(canStaffOpen({ role: 'admin' }, '/dashboard')).toBe(true);
   });
+  it('a client page opened from Clientes needs the clients permission', () => {
+    expect(canStaffOpen({ role: 'support', permissions: ['clients'] }, '/client-view/abc')).toBe(true);
+    expect(canStaffOpen(joseph, '/client-view/abc')).toBe(false);
+    expect(canStaffOpen({ role: 'support', permissions: ['clients'] }, '/admin/referral-statement/abc')).toBe(true);
+  });
 });

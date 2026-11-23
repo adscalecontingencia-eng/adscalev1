@@ -10,7 +10,16 @@ const PATH_PERMISSION_ALIASES: Record<string, string> = {
 // Personal pages every signed-in collaborator may open.
 const ALWAYS_ALLOWED = new Set(['notification-settings', 'perfil']);
 
+// Nested staff pages opened from inside a section (e.g. a client's dashboard from Clientes).
+const PREFIX_PERMISSIONS: Array<[string, string]> = [
+  ['/admin/referral-statement', 'clients'],
+  ['/client-view/', 'clients'],
+  ['/admin/marketplace-assets', 'marketplace'],
+];
+
 export function permissionForPath(pathname: string): string {
+  const prefix = PREFIX_PERMISSIONS.find(([p]) => pathname.startsWith(p));
+  if (prefix) return prefix[1];
   const seg = pathname.replace(/^\/+/, '').split('/')[0] || 'dashboard';
   return PATH_PERMISSION_ALIASES[seg] ?? seg;
 }

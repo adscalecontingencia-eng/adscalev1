@@ -4,6 +4,8 @@ import { disableReasonLabel } from '@/lib/meta-labels';
 import { Bell, Ban, ShieldAlert, AlertTriangle, CheckCircle2, X, Trash2, ExternalLink, Building2, CreditCard, Globe, Settings, Filter, LifeBuoy } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useNavigate } from "react-router-dom";
+import { useAuth } from "@/contexts/AuthContext";
+import { canStaffOpen } from "@/lib/staff-permissions";
 import { motion, AnimatePresence } from "framer-motion";
 
 type Severity = "critical" | "warning" | "info";
@@ -92,6 +94,7 @@ export const NotificationCenter: React.FC = () => {
   const [assetFilter, setAssetFilter] = useState<Set<AssetType>>(new Set());
   const panelRef = useRef<HTMLDivElement>(null);
   const navigate = useNavigate();
+  const { user: authUser } = useAuth();
 
   // Auth + initial load of states + prefs
   useEffect(() => {
@@ -145,6 +148,8 @@ export const NotificationCenter: React.FC = () => {
           .limit(30),
       ]);
 
+      // Collaborators only get alerts from sections they were given, and links they can open.
+      const blockLogPath = canStaffOpen(authUser, "/block-log") ? "/block-log" : "/meta-connections";
       const acc = (accRes.data || []).map<Notification>((a: any) => ({
         id: `acc-${a.id}`,
         severity: "critical",
@@ -161,7 +166,7 @@ export const NotificationCenter: React.FC = () => {
           { label: tr('admin.notif.m.page'), value: a.bm?.primary_page || "—" },
         ],
         occurredAt: a.updated_at,
-        actionPath: "/block-log",
+        actionPath: blockLogPath,
       }));
 
       const bm = (bmRes.data || []).map<Notification>((b: any) => ({
@@ -200,7 +205,7 @@ export const NotificationCenter: React.FC = () => {
           { label: tr('admin.notif.m.page'), value: l.ad_account?.bm?.primary_page || "—" },
         ],
         occurredAt: l.detected_at,
-        actionPath: "/block-log",
+        actionPath: blockLogPath,
       }));
 
 
@@ -229,7 +234,9 @@ export const NotificationCenter: React.FC = () => {
         };
       });
 
-      const all = [...acc, ...bm, ...log, ...req]
+      const canMeta = canStaffOpen(authUser, "/meta-connections") || canStaffOpen(authUser, "/block-log");
+      const canSupport = canStaffOpen(authUser, "/support");
+      const all = [...(canMeta ? [...acc, ...bm, ...log] : []), ...(canSupport ? req : [])]
         .filter(n => !dismissed.has(n.id))
         .filter(n => isAllowedByPrefs(n, prefs, "central"))
         .sort((a, b) => {
@@ -245,7 +252,7 @@ export const NotificationCenter: React.FC = () => {
     }
   };
 
-  useEffect(() => { if (userId !== undefined) load(); /* eslint-disable-next-line */ }, [userId, prefs, dismissed]);
+  useEffect(() => { if (userId !== undefined) load(); /* eslint-disable-next-line */ }, [userId, prefs, dismissed, authUser?.role, authUser?.permissions?.join(',')]);
   useEffect(() => {
     const id = setInterval(load, 60_000);
     return () => clearInterval(id);

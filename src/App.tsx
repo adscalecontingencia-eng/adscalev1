@@ -1,7 +1,8 @@
 import { useTranslation } from 'react-i18next';
 import { tr } from '@/i18n';
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { HashRouter, Route, Routes, Navigate } from "react-router-dom";
+import { HashRouter, Route, Routes, Navigate, useLocation } from "react-router-dom";
+import { canStaffOpen } from "@/lib/staff-permissions";
 import { Toaster as Sonner } from "@/components/ui/sonner";
 import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
@@ -76,6 +77,14 @@ const ProtectedRoute: React.FC<{ children: React.ReactNode; roles?: string[] }> 
   if (loading) return <div className="min-h-screen flex items-center justify-center bg-background"><p className="text-muted-foreground text-sm">{tr('common.loading')}</p></div>;
   if (!isAuthenticated) return <Navigate to="/login" />;
   if (roles && user && !roles.includes(user.role)) return <Navigate to="/login" />;
+  return <>{children}</>;
+};
+
+// Staff pages outside DashboardLayout still respect the collaborator's enabled sections.
+const StaffSectionGuard: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  const { user } = useAuth();
+  const location = useLocation();
+  if (user?.role === 'support' && !canStaffOpen(user, location.pathname)) return <Navigate to="/dashboard" replace />;
   return <>{children}</>;
 };
 
@@ -194,7 +203,7 @@ const AppRoutes = () => {
         <Route path="/painel-cliente" element={<Navigate to="/client-dashboard" replace />} />
         <Route path="/cliente" element={<Navigate to="/client-dashboard" replace />} />
 
-        <Route path="/client-view/:clientId" element={<ProtectedRoute roles={['admin', 'support']}><ClientDashboard /></ProtectedRoute>} />
+        <Route path="/client-view/:clientId" element={<ProtectedRoute roles={['admin', 'support']}><StaffSectionGuard><ClientDashboard /></StaffSectionGuard></ProtectedRoute>} />
         <Route path="/referral-statement" element={<ProtectedRoute roles={['client']}><ReferralStatementPage /></ProtectedRoute>} />
         <Route path="/extrato-indicacao" element={<Navigate to="/referral-statement" replace />} />
         <Route path="/admin/referral-statement" element={<ProtectedRoute roles={['admin', 'support']}><DashboardLayout><ReferralStatementPage /></DashboardLayout></ProtectedRoute>} />
