@@ -40,6 +40,7 @@ import WeeklyInvoiceCard from '@/components/client/WeeklyInvoiceCard';
 import ChangePasswordCard from '@/components/client/ChangePasswordCard';
 import SupportChat from '@/components/client/SupportChat';
 import { isDemoSubClient, buildDemoClientData } from '@/components/agency/agency-demo-client';
+import { isShowcaseClient, buildShowcaseClientData } from '@/lib/showcase-client';
 
 
 const ClientDashboard: React.FC<{ agencyView?: boolean }> = ({ agencyView = false }) => {
@@ -339,6 +340,16 @@ const ClientDashboard: React.FC<{ agencyView?: boolean }> = ({ agencyView = fals
           setSavedAccounts(blockedRes.data || []);
           setPages((pagesRes.data || []).map((a: any) => a.page).filter(Boolean));
           setSupportRequests(reqsRes.data || []);
+          if (isShowcaseClient(clientData.email)) {
+            // Login de apresentação: operação simulada no navegador (nada gravado nas tabelas Meta/financeiras).
+            const sc = buildShowcaseClientData(clientData.email, clientData.id);
+            demoClientRef.current = true;
+            setActiveAccounts(sc.assignments); setArchivedAccounts([]);
+            setInsights(sc.insights); setCommissions([]);
+            setSavedAccounts(sc.savedLog); setPages(sc.pages);
+            setLastAccountsSync(new Date());
+            return;
+          }
           if (isDemoSubClient(clientData.email)) {
             // Cliente de demonstração da Agência Demo: gasto/contas/cobranças simulados (nada gravado).
             const demo = buildDemoClientData(clientData.email, clientData.id);
@@ -400,6 +411,7 @@ const ClientDashboard: React.FC<{ agencyView?: boolean }> = ({ agencyView = fals
 
   const refreshAccounts = async () => {
     if (!client?.id) return;
+    if (demoClientRef.current) { setLastAccountsSync(new Date()); toast.success(t('clientDash.messages.accountsUpdated')); return; }
     setRefreshingAccounts(true);
     const accountIds = activeAccounts.map((a: any) => a.ad_account?.id).filter(Boolean);
     await syncClosedBillingWeek(accountIds);
@@ -665,7 +677,7 @@ const ClientDashboard: React.FC<{ agencyView?: boolean }> = ({ agencyView = fals
     const current = startOfWeek(new Date(), { weekStartsOn: 5 }).getTime();
     setCommissions(weeklyCommissionHistory
       .filter(w => w.weekStart.getTime() < current && w.commission > 0)
-      .map((w, i) => ({ id: `demo-paid-${i}`, client_id: client?.id, type: 'paid', amount: Math.round(w.commission * 100) / 100, date: format(addDays(w.weekStart, 7), 'yyyy-MM-dd'), note: 'Pagamento semanal (demo)', created_at: w.weekStart.toISOString() })));
+      .map((w, i) => ({ id: `demo-paid-${i}`, client_id: client?.id, type: 'paid', amount: Math.round(w.commission * 100) / 100, date: format(addDays(w.weekStart, 7), 'yyyy-MM-dd'), note: null, created_at: w.weekStart.toISOString() })));
   }, [weeklyCommissionHistory, client?.id]);
 
   // Credit ledger: REAL week-by-week history. Aplica plan_credit FIFO a partir
@@ -780,7 +792,7 @@ const ClientDashboard: React.FC<{ agencyView?: boolean }> = ({ agencyView = fals
   // Auto-ajuste do percentual base ao cruzar meta (apenas rental)
   const loyaltyAdjustedRef = useRef<string | null>(null);
   useEffect(() => {
-    if (!client || client.client_type !== 'aluguel') return;
+    if (!client || client.client_type !== 'aluguel' || demoClientRef.current) return;
     const currentPct = Number(client.percentage_value) || 0;
     const targetPct = loyalty.current.basePct;
     // Só reduz — nunca aumenta um pct que admin possa ter definido manualmente
