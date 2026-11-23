@@ -28,6 +28,7 @@ const en: Translations = {
     status: 'Status',
     actions: 'Actions',
     logout: 'Log out',
+    noSectionAccess: 'Your access has no sections enabled yet. Ask the administrator to enable the areas you will use.',
     login: 'Log in',
     signup: 'Sign up',
     email: 'Email',

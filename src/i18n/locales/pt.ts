@@ -26,6 +26,7 @@ const pt = {
     status: 'Status',
     actions: 'Ações',
     logout: 'Sair',
+    noSectionAccess: 'Seu acesso ainda não tem nenhuma seção liberada. Peça ao administrador para liberar as áreas que você vai usar.',
     login: 'Entrar',
     signup: 'Cadastrar',
     email: 'E-mail',

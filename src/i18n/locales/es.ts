@@ -28,6 +28,7 @@ const es: Translations = {
     status: 'Estado',
     actions: 'Acciones',
     logout: 'Cerrar sesión',
+    noSectionAccess: 'Tu acceso aún no tiene ninguna sección habilitada. Pide al administrador que habilite las áreas que vas a usar.',
     login: 'Entrar',
     signup: 'Registrarse',
     email: 'Correo',

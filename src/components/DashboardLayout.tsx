@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { useAuth } from '@/contexts/AuthContext';
-import { useNavigate, useLocation } from 'react-router-dom';
+import { useNavigate, useLocation, Navigate } from 'react-router-dom';
+import { canStaffOpen } from '@/lib/staff-permissions';
 import { useTranslation } from 'react-i18next';
 import AdScaleLogo from '@/components/AdScaleLogo';
 import {
@@ -77,7 +78,7 @@ const DashboardLayout: React.FC<{ children: React.ReactNode }> = ({ children }) 
         ...g,
         links: g.links.filter(l => {
           if (user?.role === 'admin') return true;
-          if (user?.role === 'support') return !l.adminOnly && (user.permissions?.includes(l.path.replace(/^\//, '').split('/')[0]) ?? true);
+          if (user?.role === 'support') return !l.adminOnly && canStaffOpen(user, l.path);
           return false;
         })
       }))
@@ -105,6 +106,21 @@ const DashboardLayout: React.FC<{ children: React.ReactNode }> = ({ children }) 
   };
 
   const allLinks = visibleGroups.flatMap(g => g.links);
+
+  // Collaborators only reach the sections they were given — also when typing the address
+  // or landing on /dashboard after login. Send them to their first allowed section.
+  if (user?.role === 'support' && !canStaffOpen(user, location.pathname)) {
+    const first = allLinks[0]?.path;
+    if (first && first !== location.pathname) return <Navigate to={first} replace />;
+    if (!first) {
+      return (
+        <div className="min-h-screen flex flex-col items-center justify-center gap-4 bg-background p-6 text-center">
+          <p className="text-sm text-muted-foreground max-w-sm">{t('common.noSectionAccess')}</p>
+          <button onClick={handleLogout} className="text-sm text-primary hover:underline">{t('common.logout')}</button>
+        </div>
+      );
+    }
+  }
 
   return (
     <div className="flex min-h-screen bg-background">
