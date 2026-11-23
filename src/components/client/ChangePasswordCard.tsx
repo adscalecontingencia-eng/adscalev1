@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Lock, AlertCircle, CheckCircle2, KeyRound } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
+import { isWeakPasswordError } from '@/lib/function-error';
 import { toast } from 'sonner';
 
 const ChangePasswordCard: React.FC = () => {
@@ -34,7 +35,9 @@ const ChangePasswordCard: React.FC = () => {
       if (error) {
         const msg = /current password|senha atual/i.test(error.message)
           ? t('account.wrongCurrentPassword')
-          : (error.message || t('account.changeError'));
+          : isWeakPasswordError(error.message)
+            ? t('auth.forgot.weak')
+            : (error.message || t('account.changeError'));
         setError(msg);
         toast.error(t('account.changeError'), { description: msg });
       } else {

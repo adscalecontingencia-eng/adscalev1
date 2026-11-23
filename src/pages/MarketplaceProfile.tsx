@@ -3,6 +3,7 @@ import { getNumberLocale } from "@/i18n/format";
 import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
+import { isWeakPasswordError } from '@/lib/function-error';
 import { useAuth } from "@/contexts/AuthContext";
 import { useWallet } from "@/hooks/useWallet";
 import { Button } from "@/components/ui/button";
@@ -101,7 +102,7 @@ export default function MarketplaceProfile() {
     setSavingPwd(true);
     const { error } = await supabase.auth.updateUser({ password: newPassword });
     setSavingPwd(false);
-    if (error) toast.error(error.message);
+    if (error) toast.error(isWeakPasswordError(error.message) ? tr('auth.forgot.weak') : error.message);
     else {
       toast.success(tr('mk.prof.pwOk'));
       setPasswordOpen(false);
@@ -111,7 +112,7 @@ export default function MarketplaceProfile() {
 
   const handleSaveName = async () => {
     const { error } = await supabase.auth.updateUser({ data: { name: editName } });
-    if (error) toast.error(error.message);
+    if (error) toast.error(isWeakPasswordError(error.message) ? tr('auth.forgot.weak') : error.message);
     else { toast.success(tr('mk.prof.updated')); setEditOpen(false); }
   };
 

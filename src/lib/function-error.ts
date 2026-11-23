@@ -33,3 +33,8 @@ export async function functionErrorText(
   if (code && (KNOWN_CODES as readonly string[]).includes(code)) return tr(`admin.authErrors.${code}`);
   return message || fallback;
 }
+
+/** True when the auth server rejected a password for being weak or found in leaks. */
+export function isWeakPasswordError(message: string | null | undefined): boolean {
+  return /weak|pwned|leak|easy to guess|known to be/i.test(message || '');
+}

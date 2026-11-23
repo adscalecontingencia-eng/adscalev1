@@ -15,6 +15,16 @@ const normalizePhone = (raw: string) => {
   return digits;
 };
 
+// Clear Portuguese message for auth errors (weak/leaked password, e-mail already used).
+function authErrorMessage(err: { message?: string } | null | undefined, fallback: string): { error: string; code: string } {
+  const raw = (err?.message || "").toLowerCase();
+  if (raw.includes("weak") || raw.includes("pwned") || raw.includes("easy to guess") || raw.includes("leaked"))
+    return { error: "Essa senha é fraca ou já apareceu em vazamentos na internet. Escolha uma senha mais forte e incomum, misturando letras maiúsculas, minúsculas, números e símbolos.", code: "weak_password" };
+  if (raw.includes("already") || raw.includes("registered") || raw.includes("exists"))
+    return { error: "Este e-mail já está cadastrado. Faça login ou use 'Esqueceu sua senha'.", code: "email_exists" };
+  return { error: fallback, code: "auth_error" };
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
   if (req.method !== "POST") return json({ error: "Method not allowed" }, 405);
@@ -46,7 +56,10 @@ Deno.serve(async (req) => {
       email_confirm: true,
       user_metadata: { name: name.trim(), role: "marketplace_client", phone: normalizedPhone },
     });
-    if (authErr || !created.user) return json({ error: authErr?.message || "Erro ao criar usuário" }, 400);
+    if (authErr || !created.user) {
+      console.error("marketplace createUser failed", authErr?.message);
+      return json(authErrorMessage(authErr, "Erro ao criar usuário. Tente novamente."), 400);
+    }
 
     const uid = created.user.id;
     await admin.from("user_roles").insert({ user_id: uid, role: "marketplace_client" });

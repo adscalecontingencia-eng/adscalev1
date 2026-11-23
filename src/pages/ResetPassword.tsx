@@ -5,6 +5,7 @@ import { motion } from 'framer-motion';
 import { Lock, AlertCircle, CheckCircle2 } from 'lucide-react';
 import AdScaleLogo from '@/components/AdScaleLogo';
 import { supabase } from '@/integrations/supabase/client';
+import { isWeakPasswordError } from '@/lib/function-error';
 import { toast } from 'sonner';
 
 const ResetPassword: React.FC = () => {
@@ -79,7 +80,7 @@ const ResetPassword: React.FC = () => {
     try {
       const { error } = await supabase.auth.updateUser({ password });
       if (error) {
-        const msg = error.message || tr('auth.reset.updateErr');
+        const msg = isWeakPasswordError(error.message) ? tr('auth.forgot.weak') : (error.message || tr('auth.reset.updateErr'));
         setError(msg);
         toast.error(tr('auth.reset.cantUpdate'), { description: msg });
       } else {

@@ -21,3 +21,13 @@ describe('functionErrorText', () => {
     expect(await functionErrorText({ data: null, error: { message: 'boom' } }, tr, 'fallback')).toBe('fallback');
   });
 });
+
+import { isWeakPasswordError } from './function-error';
+describe('isWeakPasswordError', () => {
+  it('recognises the auth server weak-password message', () => {
+    expect(isWeakPasswordError('Password is known to be weak and easy to guess, please choose a different one.')).toBe(true);
+  });
+  it('does not flag a wrong current password', () => {
+    expect(isWeakPasswordError('Current password required')).toBe(false);
+  });
+});
