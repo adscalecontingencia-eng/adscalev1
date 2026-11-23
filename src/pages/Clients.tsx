@@ -11,6 +11,7 @@ import { format, startOfWeek, endOfWeek, isWithinInterval, startOfMonth, endOfMo
 import { ptBR } from 'date-fns/locale';
 import { parseDateLocal, formatDateBR } from '@/lib/date-utils';
 import { supabase } from '@/integrations/supabase/client';
+import { functionErrorText } from '@/lib/function-error';
 import { toast } from 'sonner';
 import { useCommissionTiers, getTierPctFromTiers, tiersForClient, CommissionTier, tierOrderProblem } from '@/lib/commission-tiers';
 import { fetchAllRows } from '@/lib/fetch-all';
@@ -461,7 +462,7 @@ const Clients: React.FC = () => {
           },
         });
         if (res.error || (res.data as any)?.error) {
-          toast.error((res.data as any)?.error || res.error?.message || tr('admin.clients.loginUpdateError'));
+          toast.error(await functionErrorText(res, tr, tr('admin.clients.loginUpdateError')));
           setSaving(false); return;
         }
         logAudit({ action: 'client_login_reset', entity: 'client', entity_id: editing.id, after: { email_changed: emailChanged, password_changed: !!newPwd } as any });
@@ -505,7 +506,7 @@ const Clients: React.FC = () => {
         },
       });
       if (res.error || res.data?.error) {
-        toast.error(res.data?.error || res.error?.message || tr('admin.clients.createError'));
+        toast.error(await functionErrorText(res, tr, tr('admin.clients.createError')));
         setSaving(false); return;
       }
       toast.success(tr('admin.clients.created'));
@@ -598,7 +599,7 @@ const Clients: React.FC = () => {
     if (!confirm(tr('admin.clients.confirmDelete', { name: c?.name }))) return;
     const res = await supabase.functions.invoke('manage-users', { body: { action: 'delete_client', client_id: id } });
     if (res.error || (res.data as any)?.error) {
-      toast.error((res.data as any)?.error || res.error?.message || tr('admin.clients.removeError'));
+      toast.error(await functionErrorText(res, tr, tr('admin.clients.removeError')));
       return;
     }
     toast.success(tr('admin.clients.removed'));
@@ -622,7 +623,7 @@ const Clients: React.FC = () => {
         body: { action: 'reset_password', client_id: id, new_password: newPwd },
       });
       if (res.error || (res.data as any)?.error) {
-        toast.error((res.data as any)?.error || res.error?.message || tr('admin.clients.resetPwError'));
+        toast.error(await functionErrorText(res, tr, tr('admin.clients.resetPwError')));
         return;
       }
       toast.success(tr('admin.clients.pwReset', { name: c.name }));
@@ -655,7 +656,7 @@ const Clients: React.FC = () => {
       },
     });
     if (res.error || (res.data as any)?.error) {
-      toast.error((res.data as any)?.error || res.error?.message || tr('admin.clients.resetLoginError'));
+      toast.error(await functionErrorText(res, tr, tr('admin.clients.resetLoginError')));
       return;
     }
     toast.success(tr('admin.clients.loginReset', { name: c.name }));

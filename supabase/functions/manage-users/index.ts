@@ -5,6 +5,30 @@ const corsHeaders = {
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type, x-supabase-client-platform, x-supabase-client-platform-version, x-supabase-client-runtime, x-supabase-client-runtime-version",
 };
 
+// Maps auth errors to a clear message + stable code so the admin panel can explain what went wrong.
+function authErrorResponse(err: any, fallback: string) {
+  const raw = `${err?.code ?? ""} ${err?.message ?? ""}`.toLowerCase();
+  let code = "auth_error";
+  let message = fallback;
+  if (raw.includes("weak") || raw.includes("pwned") || raw.includes("easy to guess")) {
+    code = "weak_password";
+    message = "Senha fraca ou já vazada na internet. Use uma senha mais forte e incomum.";
+  } else if (raw.includes("already") || raw.includes("email_exists") || raw.includes("registered")) {
+    code = "email_exists";
+    message = "Este e-mail já está cadastrado.";
+  } else if (raw.includes("email_address_invalid") || raw.includes("invalid email") || raw.includes("validate email")) {
+    code = "invalid_email";
+    message = "E-mail inválido.";
+  } else if (raw.includes("at least") || raw.includes("too short")) {
+    code = "password_short";
+    message = "A senha é curta demais.";
+  }
+  return new Response(JSON.stringify({ error: message, code }), {
+    status: 400,
+    headers: { ...corsHeaders, "Content-Type": "application/json" },
+  });
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") {
     return new Response(null, { headers: corsHeaders });
@@ -70,10 +94,8 @@ Deno.serve(async (req) => {
       });
 
       if (createError) {
-        return new Response(JSON.stringify({ error: "Falha ao criar usuário" }), {
-          status: 400,
-          headers: { ...corsHeaders, "Content-Type": "application/json" },
-        });
+        console.error("create_user failed", createError);
+        return authErrorResponse(createError, "Falha ao criar usuário");
       }
 
       const userId = newUser.user.id;
@@ -167,9 +189,7 @@ Deno.serve(async (req) => {
       });
       if (cErr || !created?.user) {
         console.error("create_client_login failed", cErr);
-        return new Response(JSON.stringify({ error: "Falha ao criar login" }), {
-          status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" },
-        });
+        return authErrorResponse(cErr, "Falha ao criar login");
       }
       const newId = created.user.id;
       await supabaseAdmin.from("user_roles").insert({ user_id: newId, role: "client" });
@@ -209,10 +229,8 @@ Deno.serve(async (req) => {
         password: new_password,
       });
       if (updErr) {
-        return new Response(JSON.stringify({ error: "Falha ao atualizar usuário" }), {
-          status: 400,
-          headers: { ...corsHeaders, "Content-Type": "application/json" },
-        });
+        console.error("update auth user failed", updErr);
+        return authErrorResponse(updErr, "Falha ao atualizar usuário");
       }
 
       return new Response(JSON.stringify({ success: true }), {
@@ -275,10 +293,8 @@ Deno.serve(async (req) => {
 
       const { error: updErr } = await supabaseAdmin.auth.admin.updateUserById(targetUserId, updates as any);
       if (updErr) {
-        return new Response(JSON.stringify({ error: "Falha ao atualizar usuário" }), {
-          status: 400,
-          headers: { ...corsHeaders, "Content-Type": "application/json" },
-        });
+        console.error("update auth user failed", updErr);
+        return authErrorResponse(updErr, "Falha ao atualizar usuário");
       }
 
       // Sync table emails

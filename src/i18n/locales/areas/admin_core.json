@@ -417,6 +417,12 @@
     "dismiss": "Dispensar",
     "investigate": "Investigar",
     "refresh": "Atualiza a cada 60s"
+   },
+   "authErrors": {
+    "weak_password": "Senha fraca ou já vazada na internet. Use uma senha mais forte, com letras maiúsculas, minúsculas, números e símbolos, que não seja comum.",
+    "email_exists": "Este e-mail já está cadastrado. Use outro e-mail ou edite o usuário existente.",
+    "invalid_email": "E-mail inválido.",
+    "password_short": "A senha é curta demais."
    }
   }
  },
@@ -838,6 +844,12 @@
     "dismiss": "Dismiss",
     "investigate": "Investigate",
     "refresh": "Refreshes every 60s"
+   },
+   "authErrors": {
+    "weak_password": "Weak or leaked password. Use a stronger, uncommon password with upper and lower case letters, numbers and symbols.",
+    "email_exists": "This e-mail is already registered. Use another e-mail or edit the existing user.",
+    "invalid_email": "Invalid e-mail.",
+    "password_short": "The password is too short."
    }
   }
  },
@@ -1259,6 +1271,12 @@
     "dismiss": "Descartar",
     "investigate": "Investigar",
     "refresh": "Se actualiza cada 60s"
+   },
+   "authErrors": {
+    "weak_password": "Contraseña débil o filtrada en internet. Usa una contraseña más fuerte y poco común, con mayúsculas, minúsculas, números y símbolos.",
+    "email_exists": "Este correo ya está registrado. Usa otro correo o edita el usuario existente.",
+    "invalid_email": "Correo inválido.",
+    "password_short": "La contraseña es demasiado corta."
    }
   }
  }

@@ -4,6 +4,7 @@ import { motion } from 'framer-motion';
 import { PageHero } from '@/components/ui-kit';
 import { Plus, X, Shield, KeyRound, Pencil, Trash2 } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
+import { functionErrorText } from '@/lib/function-error';
 import { toast } from 'sonner';
 
 interface SupportUser {
@@ -77,7 +78,7 @@ const UsersPage: React.FC = () => {
         },
       });
       if (res.error || (res.data as any)?.error) {
-        toast.error((res.data as any)?.error || res.error?.message || tr('admin.users.createError'));
+        toast.error(await functionErrorText(res, tr, tr('admin.users.createError')));
         return;
       }
       toast.success(tr('admin.users.created'));
@@ -104,7 +105,7 @@ const UsersPage: React.FC = () => {
           body: { action: 'update_support_permissions', support_user_id: editing.id, name: editForm.name.trim(), permissions: editForm.permissions },
         });
         if (r.error || (r.data as any)?.error) {
-          toast.error((r.data as any)?.error || tr('admin.users.updateDataFail'));
+          toast.error(await functionErrorText(r, tr, tr('admin.users.updateDataFail')));
           return;
         }
       }
@@ -125,7 +126,7 @@ const UsersPage: React.FC = () => {
           },
         });
         if (r.error || (r.data as any)?.error) {
-          toast.error((r.data as any)?.error || tr('admin.users.updateLoginFail'));
+          toast.error(await functionErrorText(r, tr, tr('admin.users.updateLoginFail')));
           return;
         }
       } else if ((emailChanged || pwdSet) && !editing.auth_user_id) {
@@ -150,7 +151,7 @@ const UsersPage: React.FC = () => {
         body: { action: 'delete_user', user_id: user.auth_user_id },
       });
       if (res.error || (res.data as any)?.error) {
-        toast.error((res.data as any)?.error || tr('admin.users.removeError'));
+        toast.error(await functionErrorText(res, tr, tr('admin.users.removeError')));
         return;
       }
       await supabase.from('support_users').delete().eq('auth_user_id', user.auth_user_id);

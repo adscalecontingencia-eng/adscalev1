@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { tr, localizedMap } from '@/i18n';
 import { supabase } from "@/integrations/supabase/client";
+import { functionErrorText } from '@/lib/function-error';
 import { toast } from "sonner";
 import { RefreshCw, ShieldCheck, ShieldAlert, KeyRound, Search, Mail, CheckCircle2, XCircle } from "lucide-react";
 
@@ -63,7 +64,7 @@ const ClientsAuthAudit: React.FC = () => {
     const { data: res, error } = await supabase.functions.invoke("clients-auth-audit");
     setLoading(false);
     if (error || (res as any)?.error) {
-      toast.error((res as any)?.error || error?.message || tr('fin.auth.loadError'));
+      toast.error(await functionErrorText({ data: res, error }, tr, tr('fin.auth.loadError')));
       return;
     }
     setData(res as AuditData);
@@ -97,7 +98,7 @@ const ClientsAuthAudit: React.FC = () => {
     });
     setBusyId(null);
     if (error || (res as any)?.error) {
-      toast.error((res as any)?.error || error?.message || tr('admin.clients.resetPwError'));
+      toast.error(await functionErrorText({ data: res, error }, tr, tr('admin.clients.resetPwError')));
       return;
     }
     toast.success(tr('fin.auth.pwReset'));
@@ -134,7 +135,7 @@ const ClientsAuthAudit: React.FC = () => {
     });
     setBusyId(null);
     if (error || (res as any)?.error) {
-      toast.error((res as any)?.error || error?.message || tr('admin.clients.resetLoginError'));
+      toast.error(await functionErrorText({ data: res, error }, tr, tr('admin.clients.resetLoginError')));
       return;
     }
     toast.success(tr('fin.auth.loginReset'));
