@@ -9,9 +9,13 @@ const corsHeaders = {
   "Access-Control-Allow-Methods": "POST, OPTIONS",
 };
 
-async function verifySignature(req: Request, dataId: string): Promise<{ ok: boolean; required: boolean }> {
+const SAFE_DATA_ID_RE = /^[a-zA-Z0-9_-]{1,64}$/;
+const PAYMENT_TOPICS = new Set(["payment", "payment.created", "payment.updated"]);
+const ORDER_TOPICS = new Set(["order", "order.created", "order.updated", "merchant_order", "merchant_order.updated"]);
+
+async function verifySignature(req: Request, dataId: string): Promise<{ ok: boolean; required: boolean; missingSecret?: boolean }> {
   const secret = Deno.env.get("MERCADO_PAGO_WEBHOOK_SECRET");
-  if (!secret) return { ok: true, required: false }; // signature optional until configured
+  if (!secret) return { ok: false, required: true, missingSecret: true };
   const sigHeader = req.headers.get("x-signature") ?? "";
   const requestId = req.headers.get("x-request-id") ?? "";
   const parts = Object.fromEntries(
@@ -128,8 +132,17 @@ Deno.serve(async (req) => {
       await logEvent({ http_status: 200, status: "ignored_no_id" });
       return json({ ok: true, ignored: true });
     }
+    if (!SAFE_DATA_ID_RE.test(dataId)) {
+      await logEvent({ http_status: 400, status: "invalid_data_id", signature_valid: false });
+      return json({ error: "invalid data id" }, 400);
+    }
 
     const sig = await verifySignature(req, dataId);
+    if (sig.missingSecret) {
+      await logEvent({ http_status: 503, status: "webhook_secret_missing", signature_valid: false });
+      console.error("MERCADO_PAGO_WEBHOOK_SECRET is not configured");
+      return json({ error: "webhook secret not configured" }, 503);
+    }
     if (!sig.ok) {
       await logEvent({ http_status: 401, status: "invalid_signature", signature_valid: false });
       console.warn("Invalid signature for event", eventKey);
@@ -139,16 +152,20 @@ Deno.serve(async (req) => {
     // Fetch from Mercado Pago
     let mpOrder: any = null;
     let mpPayment: any = null;
-    if (topic === "payment" || (topic ?? "").includes("payment")) {
-      const r = await fetch(`https://api.mercadopago.com/v1/payments/${dataId}`, {
+    const normTopic = String(topic ?? "").trim().toLowerCase();
+    if (PAYMENT_TOPICS.has(normTopic)) {
+      const r = await fetch(`https://api.mercadopago.com/v1/payments/${encodeURIComponent(dataId)}`, {
         headers: { Authorization: `Bearer ${accessToken}` },
       });
       if (r.ok) mpPayment = await r.json();
-    } else {
-      const r = await fetch(`https://api.mercadopago.com/v1/orders/${dataId}`, {
+    } else if (ORDER_TOPICS.has(normTopic)) {
+      const r = await fetch(`https://api.mercadopago.com/v1/orders/${encodeURIComponent(dataId)}`, {
         headers: { Authorization: `Bearer ${accessToken}` },
       });
       if (r.ok) mpOrder = await r.json();
+    } else {
+      await logEvent({ http_status: 200, status: "ignored_topic", signature_valid: true });
+      return json({ ok: true, ignored: true });
     }
 
     const externalReference =

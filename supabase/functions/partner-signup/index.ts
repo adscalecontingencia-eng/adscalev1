@@ -9,13 +9,16 @@ const corsHeaders = {
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { ...corsHeaders, "Content-Type": "application/json" } });
 
+const SIGNUP_UNAVAILABLE_MSG =
+  "Não foi possível concluir o cadastro com os dados informados. Caso já tenha conta, faça login ou recupere sua senha.";
+
 // Clear Portuguese message for auth errors (weak/leaked password, e-mail already used).
 function authErrorMessage(err: { message?: string } | null | undefined, fallback: string): { error: string; code: string } {
   const raw = (err?.message || "").toLowerCase();
   if (raw.includes("weak") || raw.includes("pwned") || raw.includes("easy to guess") || raw.includes("leaked"))
     return { error: "Essa senha é fraca ou já apareceu em vazamentos na internet. Escolha uma senha mais forte e incomum, misturando letras maiúsculas, minúsculas, números e símbolos.", code: "weak_password" };
   if (raw.includes("already") || raw.includes("registered") || raw.includes("exists"))
-    return { error: "Este e-mail já está cadastrado. Faça login ou use 'Esqueceu sua senha'.", code: "email_exists" };
+    return { error: SIGNUP_UNAVAILABLE_MSG, code: "signup_unavailable" };
   return { error: fallback, code: "auth_error" };
 }
 
@@ -45,9 +48,10 @@ Deno.serve(async (req) => {
       .ilike("email", normEmail)
       .maybeSingle();
 
-    if (existing?.auth_user_id) return json({ error: "Este e-mail já está cadastrado. Faça login." }, 409);
-    // Pre-registered partner without login: an unverified public signup may not claim it.
-    if (existing) return json({ error: "Este e-mail já está cadastrado pela nossa equipe. Fale com o suporte para receber seu acesso." }, 409);
+    // Uniform response for both active and pre-registered partner emails to prevent account enumeration.
+    if (existing) {
+      return json({ error: SIGNUP_UNAVAILABLE_MSG, code: "signup_unavailable" }, 400);
+    }
 
     let partnerId = existing?.id as string | undefined;
     let createdNow = false;

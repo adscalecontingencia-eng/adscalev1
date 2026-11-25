@@ -65,7 +65,21 @@ Deno.serve(async (req) => {
     if (!ok) return json({ erro: "Acesso negado" }, 403);
 
     const { meta_bm_id } = await req.json();
-    if (!meta_bm_id) return json({ erro: "meta_bm_id é obrigatório" }, 400);
+    if (typeof meta_bm_id !== "string" || !/^\d{5,30}$/.test(meta_bm_id.trim())) {
+      return json({ erro: "meta_bm_id inválido" }, 400);
+    }
+    const cleanBmId = meta_bm_id.trim();
+
+    // Garante que a BM pertence ao conjunto autorizado cadastrado na plataforma
+    const { data: registeredBm } = await supabase
+      .from("meta_business_managers")
+      .select("id, meta_bm_id")
+      .eq("meta_bm_id", cleanBmId)
+      .maybeSingle();
+    if (!registeredBm?.meta_bm_id) {
+      return json({ erro: "BM não cadastrada na plataforma" }, 403);
+    }
+    const authorizedBmId = registeredBm.meta_bm_id;
 
     // PRIORIDADE: User Access Token do perfil (cobre todas as BMs onde o usuário é Admin)
     let token = cleanToken(Deno.env.get("META_USER_ACCESS_TOKEN"));
@@ -81,10 +95,10 @@ Deno.serve(async (req) => {
     if (!token) return json({ erro: "Sem token Meta configurado" }, 400);
 
     const fields = "id,name,business_users.limit(200){id,name,email,role}";
-    const url = `${GRAPH}/${meta_bm_id}?fields=${encodeURIComponent(fields)}&access_token=${encodeURIComponent(token)}`;
+    const url = `${GRAPH}/${encodeURIComponent(authorizedBmId)}?fields=${encodeURIComponent(fields)}&access_token=${encodeURIComponent(token)}`;
     const bu = await fetchJson(url);
     if (bu.error) {
-      await logAudit(supabase, { meta_bm_id, erro: bu.error, endpoint: `/${meta_bm_id}?fields=business_users` }, user.id, user.email ?? null);
+      await logAudit(supabase, { meta_bm_id: authorizedBmId, erro: bu.error, endpoint: `/${authorizedBmId}?fields=business_users` }, user.id, user.email ?? null);
       return json({ sucesso: false, erro: bu.error, usuarios: [], erros: [bu.error] }, 400);
     }
 

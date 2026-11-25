@@ -51,6 +51,26 @@ function fmtBR(dateStr: string) {
   return `${d}/${m}/${y}`;
 }
 
+function escapeHtml(value: string): string {
+  return String(value ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
+function safeHttpUrl(url: string | null): string | null {
+  if (!url) return null;
+  try {
+    const parsed = new URL(url);
+    if (parsed.protocol === "https:" || parsed.protocol === "http:") {
+      return escapeHtml(parsed.toString());
+    }
+  } catch (_) { /* ignore invalid url */ }
+  return null;
+}
+
 async function fetchFxRate(marginPct: number): Promise<number> {
   const sources = [
     async () => {
@@ -86,17 +106,20 @@ function invoiceEmail(opts: {
   reminder: boolean;
 }) {
   const title = opts.reminder ? "Lembrete: fatura em aberto" : "Fatura da semana AD•SCALE";
+  const safeName = escapeHtml(opts.name);
+  const safeQr = opts.qrCode ? escapeHtml(opts.qrCode) : null;
+  const safeTicket = safeHttpUrl(opts.ticketUrl);
   const html = `
     <div style="font-family:Arial,sans-serif;max-width:560px;margin:0 auto;color:#111">
       <h2>${title}</h2>
-      <p>Olá, ${opts.name}.</p>
+      <p>Olá, ${safeName}.</p>
       <p>Semana de <strong>${fmtBR(opts.weekStart)}</strong> a <strong>${fmtBR(opts.weekEnd)}</strong>.</p>
       <p style="font-size:20px"><strong>US$ ${opts.amountUsd.toFixed(2)}</strong>
         &nbsp;•&nbsp; R$ ${opts.amountBrl.toFixed(2)} (cotação ${opts.fxRate.toFixed(4)})</p>
       <p>Vencimento: <strong>${fmtBR(opts.dueDate)}</strong></p>
-      ${opts.qrCode ? `<p>Código Pix copia e cola:</p>
-      <pre style="white-space:pre-wrap;word-break:break-all;background:#f4f4f5;padding:12px;border-radius:8px;font-size:12px">${opts.qrCode}</pre>` : ""}
-      ${opts.ticketUrl ? `<p><a href="${opts.ticketUrl}" style="background:#16a34a;color:#fff;padding:10px 18px;border-radius:8px;text-decoration:none">Abrir cobrança Pix</a></p>` : ""}
+      ${safeQr ? `<p>Código Pix copia e cola:</p>
+      <pre style="white-space:pre-wrap;word-break:break-all;background:#f4f4f5;padding:12px;border-radius:8px;font-size:12px">${safeQr}</pre>` : ""}
+      ${safeTicket ? `<p><a href="${safeTicket}" style="background:#16a34a;color:#fff;padding:10px 18px;border-radius:8px;text-decoration:none">Abrir cobrança Pix</a></p>` : ""}
       <p style="color:#666;font-size:12px">Você também pode pagar direto pelo painel, em "Fatura da semana".</p>
     </div>`;
   const text = `${title}\nSemana ${fmtBR(opts.weekStart)} a ${fmtBR(opts.weekEnd)}\nUS$ ${opts.amountUsd.toFixed(2)} (R$ ${opts.amountBrl.toFixed(2)})\nVencimento: ${fmtBR(opts.dueDate)}\n${opts.qrCode ?? ""}`;

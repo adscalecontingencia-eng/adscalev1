@@ -148,6 +148,13 @@
       "when": 1795567848666,
       "tag": "0020_meta_bm_disabled_status",
       "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "7",
+      "when": 1795569710083,
+      "tag": "0021_restrict_has_role_enumeration",
+      "breakpoints": true
     }
   ]
 }

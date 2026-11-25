@@ -15,6 +15,8 @@ const normalizePhone = (raw: string) => {
   return digits;
 };
 
+const SAFE_TERMS_VERSION_RE = /^[a-zA-Z0-9._-]{1,64}$/;
+
 // Clear Portuguese message for auth errors (weak/leaked password, e-mail already used).
 function authErrorMessage(err: { message?: string } | null | undefined, fallback: string): { error: string; code: string } {
   const raw = (err?.message || "").toLowerCase();
@@ -38,6 +40,13 @@ Deno.serve(async (req) => {
     const normalizedPhone = normalizePhone(phone || "");
     if (!normalizedPhone) return json({ error: "Telefone inválido (DDD + número)" }, 400);
     if (!terms_accepted) return json({ error: "Você precisa aceitar os Termos de Uso e a Política de Publicidade" }, 400);
+    const cleanTermsVersion =
+      terms_version === undefined || terms_version === null || terms_version === ""
+        ? "marketplace.v1"
+        : typeof terms_version === "string" && SAFE_TERMS_VERSION_RE.test(terms_version.trim())
+          ? terms_version.trim()
+          : null;
+    if (!cleanTermsVersion) return json({ error: "Versão do termo inválida" }, 400);
 
     const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
     const SERVICE_ROLE = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
@@ -83,7 +92,7 @@ Deno.serve(async (req) => {
     await admin.from("client_terms_acceptances").insert({
       auth_user_id: uid,
       email: normEmail,
-      terms_version: terms_version || "marketplace.v1",
+      terms_version: cleanTermsVersion,
       ip_address: ip,
       user_agent: ua,
     });

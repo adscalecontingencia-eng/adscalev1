@@ -5,6 +5,48 @@ import { supabase } from '@/integrations/supabase/client';
 
 let installed = false;
 
+const SENSITIVE_KEY_RE = /pass(word)?|senha|secret|token|api[_-]?key|authorization|cookie|credit|card|cvv|pix_key|chave/i;
+const SENSITIVE_EDGE_FUNCTIONS = new Set([
+  'manage-users',
+  'client-signup',
+  'partner-signup',
+  'marketplace-signup',
+  'agency-members',
+  'reset-password',
+  'send-password-reset-otp',
+  'verify-password-reset-otp',
+]);
+
+function redactSensitive(value: unknown, depth = 0): unknown {
+  if (value === null || value === undefined) return value;
+  if (depth > 6) return '[TRUNCATED]';
+  if (typeof value === 'string') {
+    if (value.startsWith('{') || value.startsWith('[')) {
+      try {
+        return redactSensitive(JSON.parse(value), depth + 1);
+      } catch {
+        return '[REDACTED_RAW_BODY]';
+      }
+    }
+    return value.slice(0, 500);
+  }
+  if (Array.isArray(value)) {
+    return value.slice(0, 50).map((item) => redactSensitive(item, depth + 1));
+  }
+  if (typeof value === 'object') {
+    const out: Record<string, unknown> = {};
+    for (const [k, v] of Object.entries(value as Record<string, unknown>)) {
+      if (SENSITIVE_KEY_RE.test(k)) {
+        out[k] = '[REDACTED]';
+      } else {
+        out[k] = redactSensitive(v, depth + 1);
+      }
+    }
+    return out;
+  }
+  return value;
+}
+
 interface SystemErrorEntry {
   source: string;          // ex: "edge:scan-bm-backups", "window.error"
   message: string;
@@ -42,7 +84,7 @@ async function record(action: string, entry: SystemErrorEntry) {
         status: entry.status ?? null,
         url: entry.url ?? (typeof window !== 'undefined' ? window.location.href : null),
         contexto: entry.context ?? null,
-        payload: entry.payload ?? null,
+        payload: entry.payload !== undefined ? redactSensitive(entry.payload) : null,
         stack: entry.stack?.slice(0, 4000) ?? null,
         solucao_sugerida: diagnose(entry.message),
         user_agent: typeof navigator !== 'undefined' ? navigator.userAgent : null,
@@ -71,7 +113,7 @@ export function installSystemErrorLogger() {
           message: err?.message || String(err),
           status: err?.status || err?.context?.status,
           stack: err?.stack,
-          payload: opts?.body,
+          payload: SENSITIVE_EDGE_FUNCTIONS.has(name) ? '[REDACTED_SENSITIVE_ENDPOINT]' : redactSensitive(opts?.body),
           context: err?.context?.statusText,
         });
       }

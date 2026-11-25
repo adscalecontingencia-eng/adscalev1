@@ -1,6 +1,7 @@
 // Edge Function: create-pix-order
 // Cria uma cobrança Pix via Mercado Pago Orders API e persiste em mercadopago_payments.
 import { createClient } from "npm:@supabase/supabase-js@2";
+import { requireStaff } from "../_shared/auth.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -8,9 +9,15 @@ const corsHeaders = {
   "Access-Control-Allow-Methods": "POST, OPTIONS",
 };
 
+// Catálogo de planos/valores definidos exclusivamente no servidor (nunca aceitar valor enviado pelo cliente)
+const SERVER_PLANS: Record<string, { amount: number; product_name: string }> = {
+  "test-pix": {
+    amount: 200.0,
+    product_name: "Plano AD•SCALE - Teste Pix",
+  },
+};
+
 interface CreatePixBody {
-  amount: number;
-  product_name: string;
   plan_id?: string;
   customer_name: string;
   customer_email: string;
@@ -19,44 +26,44 @@ interface CreatePixBody {
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders });
+  if (req.method !== "POST") return json({ error: "Method not allowed" }, 405);
 
   try {
+    const auth = await requireStaff(req, corsHeaders);
+    if (auth.error) return auth.error;
+
     const accessToken = Deno.env.get("MERCADO_PAGO_ACCESS_TOKEN_TEST");
     if (!accessToken) {
       return json({ error: "MERCADO_PAGO_ACCESS_TOKEN_TEST not configured" }, 500);
     }
 
     const body = (await req.json()) as CreatePixBody;
-    if (!body?.amount || !body?.customer_email || !body?.customer_name) {
+    if (!body?.customer_email || !body?.customer_name) {
       return json({ error: "Missing required fields" }, 400);
     }
 
-    // Identifica usuário se houver token (não obrigatório p/ teste)
-    let userId: string | null = null;
-    const authHeader = req.headers.get("Authorization");
+    const planId = String(body.plan_id || "").trim();
+    const plan = SERVER_PLANS[planId];
+    if (!plan) {
+      return json({ error: "Plano inválido" }, 400);
+    }
+
+    const userId = auth.userId;
     const supabase = createClient(
       Deno.env.get("SUPABASE_URL")!,
       Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,
     );
-    if (authHeader?.startsWith("Bearer ")) {
-      const token = authHeader.replace("Bearer ", "");
-      const anon = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_ANON_KEY")!, {
-        global: { headers: { Authorization: authHeader } },
-      });
-      const { data } = await anon.auth.getClaims(token);
-      userId = data?.claims?.sub ?? null;
-    }
 
     const externalReference = `adscale-${Date.now()}-${crypto.randomUUID().slice(0, 8)}`;
     const idempotencyKey = crypto.randomUUID();
-    const amountStr = Number(body.amount).toFixed(2);
+    const amountStr = plan.amount.toFixed(2);
 
     const mpPayload = {
       type: "online",
       processing_mode: "automatic",
       external_reference: externalReference,
       total_amount: amountStr,
-      description: body.product_name,
+      description: plan.product_name,
       payer: {
         email: body.customer_email,
         first_name: body.customer_name,
@@ -116,9 +123,9 @@ Deno.serve(async (req) => {
       customer_name: body.customer_name,
       customer_email: body.customer_email,
       customer_document: body.customer_document ?? null,
-      product_name: body.product_name,
-      plan_id: body.plan_id ?? null,
-      amount: body.amount,
+      product_name: plan.product_name,
+      plan_id: planId,
+      amount: plan.amount,
       mercado_pago_order_id: result.mercado_pago_order_id?.toString() ?? null,
       mercado_pago_payment_id: result.mercado_pago_payment_id?.toString() ?? null,
       pix_qr_code: result.pix_qr_code,

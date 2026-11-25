@@ -5,9 +5,11 @@ import { format } from "date-fns";
 function toCsv(rows: (string | number | null | undefined)[][]): string {
   const esc = (v: any) => {
     if (v === null || v === undefined) return "";
+    if (typeof v === "number" && Number.isFinite(v)) return String(v);
     const s = String(v);
-    if (/[",;\n\r]/.test(s)) return `"${s.replace(/"/g, '""')}"`;
-    return s;
+    const neutralized = /^[\s]*[=+\-@\t\r]/.test(s) ? `'${s}` : s;
+    if (/[",;\n\r]/.test(neutralized)) return `"${neutralized.replace(/"/g, '""')}"`;
+    return neutralized;
   };
   return rows.map((r) => r.map(esc).join(";")).join("\r\n");
 }

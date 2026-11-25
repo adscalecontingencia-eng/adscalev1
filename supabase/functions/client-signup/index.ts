@@ -15,6 +15,10 @@ const normalizePhone = (raw: string) => {
   return digits;
 };
 
+const SAFE_TERMS_VERSION_RE = /^[a-zA-Z0-9._-]{1,64}$/;
+const SIGNUP_UNAVAILABLE_MSG =
+  "Não foi possível concluir o cadastro com os dados informados. Caso já tenha conta, faça login ou recupere sua senha.";
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
   if (req.method !== "POST") return json({ error: "Method not allowed" }, 405);
@@ -49,7 +53,10 @@ Deno.serve(async (req) => {
     if (typeof password !== "string" || password.length < 8 || password.length > 200)
       return json({ error: "A senha precisa de pelo menos 8 caracteres" }, 400);
     if (!accept_terms) return json({ error: "É necessário aceitar o termo de uso" }, 400);
-    if (!terms_version || typeof terms_version !== "string") return json({ error: "Versão do termo ausente" }, 400);
+    if (!terms_version || typeof terms_version !== "string" || !SAFE_TERMS_VERSION_RE.test(terms_version.trim())) {
+      return json({ error: "Versão do termo inválida" }, 400);
+    }
+    const cleanTermsVersion = terms_version.trim();
 
     const normalizedPhone = normalizePhone(phone || "");
     if (!normalizedPhone) return json({ error: "Telefone inválido (somente números, DDD + número)" }, 400);
@@ -87,14 +94,37 @@ Deno.serve(async (req) => {
       .maybeSingle();
 
     if (cliErr) return json({ error: "Erro ao consultar cadastro" }, 500);
-    if (existing?.auth_user_id) return json({ error: "Este e-mail já possui acesso ativo. Faça login." }, 409);
+    if (existing?.auth_user_id) return json({ error: SIGNUP_UNAVAILABLE_MSG, code: "signup_unavailable" }, 400);
     // Pre-registered client (created by staff) without login: never let an unverified
     // public signup bind itself to it — staff must create the access from the admin panel.
     // A row left behind by an earlier failed self-signup (pending, filled by this form) may be reused.
     const isSignupLeftover = !!existing && !existing.auth_user_id
       && existing.approval_status === "pending" && !!existing.how_found_us;
     if (existing && !isSignupLeftover) {
-      return json({ error: "Este e-mail já está cadastrado pela nossa equipe. Fale com o suporte para receber seu acesso.", code: "preregistered" }, 409);
+      return json({ error: SIGNUP_UNAVAILABLE_MSG, code: "signup_unavailable" }, 400);
+    }
+
+    // Validate agency signup target up front and never allow unverified public signup
+    // to claim a pre-existing agency_sub_clients record by email.
+    let validAgencyId: string | null = null;
+    if (agency_client_id && typeof agency_client_id === "string" && /^[0-9a-f-]{36}$/i.test(agency_client_id)) {
+      const { data: ag } = await admin
+        .from("agency_settings")
+        .select("agency_client_id")
+        .eq("agency_client_id", agency_client_id)
+        .maybeSingle();
+      if (ag) {
+        const { data: existingSub } = await admin
+          .from("agency_sub_clients")
+          .select("id")
+          .eq("agency_client_id", agency_client_id)
+          .ilike("email", normEmail)
+          .maybeSingle();
+        if (existingSub) {
+          return json({ error: SIGNUP_UNAVAILABLE_MSG, code: "signup_unavailable" }, 400);
+        }
+        validAgencyId = agency_client_id;
+      }
     }
 
     const profileFields = {
@@ -150,17 +180,19 @@ Deno.serve(async (req) => {
     if (authErr || !created.user) {
       const raw = (authErr?.message || "").toLowerCase();
       let msg = "Erro ao criar usuário. Tente novamente.";
+      let code = "auth_error";
       if (raw.includes("weak") || raw.includes("pwned") || raw.includes("easy to guess")) {
         msg = "Essa senha é muito comum e já apareceu em vazamentos na internet. Escolha uma senha mais forte, misturando letras maiúsculas, minúsculas, números e símbolos (ex.: Agencia#2026Pedro). / This password is too common. Please choose a stronger one.";
-      } else if (raw.includes("already") || raw.includes("registered")) {
-        msg = "Este e-mail já possui acesso. Faça login ou use 'Esqueceu sua senha'.";
+      } else if (raw.includes("already") || raw.includes("registered") || raw.includes("exists")) {
+        msg = SIGNUP_UNAVAILABLE_MSG;
+        code = "signup_unavailable";
       } else if (raw.includes("password")) {
         msg = "Senha inválida. Use pelo menos 8 caracteres com letras, números e símbolos.";
       }
       console.error("createUser failed", authErr?.message);
       // Undo the row created by this attempt so the person can retry with another password.
       if (createdNow) await admin.from("clients").delete().eq("id", client.id).is("auth_user_id", null);
-      return json({ error: msg, code: "auth_error" }, 400);
+      return json({ error: msg, code }, 400);
     }
 
     const uid = created.user.id;
@@ -192,14 +224,18 @@ Deno.serve(async (req) => {
     }
 
 
-    // Cadastro vindo do link/domínio de uma agência parceira: vincula como sub-cliente
-    if (agency_client_id && typeof agency_client_id === "string" && /^[0-9a-f-]{36}$/i.test(agency_client_id)) {
-      const { data: ag } = await admin.from("agency_settings").select("agency_client_id").eq("agency_client_id", agency_client_id).maybeSingle();
-      if (ag) {
-        const { data: already } = await admin.from("agency_sub_clients").select("id").eq("agency_client_id", agency_client_id).ilike("email", normEmail).maybeSingle();
-        if (already) await admin.from("agency_sub_clients").update({ client_id: client.id }).eq("id", already.id);
-        else await admin.from("agency_sub_clients").insert({ agency_client_id, name: client.name, email: normEmail, phone: normalizedPhone, client_id: client.id, status: "active", notes: companyName });
-      }
+    // Cadastro vindo do link/domínio de uma agência parceira: cria novo sub-cliente
+    // (nunca sobrescreve um sub-cliente pré-existente sem prova de posse do e-mail).
+    if (validAgencyId) {
+      await admin.from("agency_sub_clients").insert({
+        agency_client_id: validAgencyId,
+        name: client.name,
+        email: normEmail,
+        phone: normalizedPhone,
+        client_id: client.id,
+        status: "active",
+        notes: companyName,
+      });
     }
 
     await admin.from("clients").update({ auth_user_id: uid }).eq("id", client.id);
@@ -218,7 +254,7 @@ Deno.serve(async (req) => {
       client_id: client.id,
       auth_user_id: uid,
       email: normEmail,
-      terms_version,
+      terms_version: cleanTermsVersion,
       ip_address: ip,
       user_agent: ua,
     });
@@ -232,7 +268,7 @@ Deno.serve(async (req) => {
       user_agent: ua,
       country,
       city,
-      metadata: { terms_version, phone: normalizedPhone, referral_code: normalizedRefCode || null, referrer_id: referrerId },
+      metadata: { terms_version: cleanTermsVersion, phone: normalizedPhone, referral_code: normalizedRefCode || null, referrer_id: referrerId },
     });
 
     return json({ success: true, pending_approval: true, referred_by: referrerId });

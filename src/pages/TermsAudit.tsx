@@ -107,10 +107,17 @@ export default function TermsAudit() {
   };
 
   const exportCsv = () => {
+    const csvCell = (value: unknown) => {
+      const raw = value === null || value === undefined ? '' : String(value);
+      const neutralized = /^[\s]*[=+\-@\t\r]/.test(raw) ? `'${raw}` : raw;
+      if (/[",;\n\r]/.test(neutralized)) return `"${neutralized.replace(/"/g, '""')}"`;
+      return neutralized;
+    };
+    const row = (cells: unknown[]) => cells.map(csvCell).join(',');
     const header = 'tipo,data,cliente,email,versao,acao,formato,idioma,ip';
     const lines = [
-      ...filteredAcceptances.map(r => ['aceite', fmtDate(r.accepted_at), r.client_id ? clients[r.client_id] || '' : '', r.email || '', r.terms_version, 'accept', '', '', r.ip_address || ''].join(',')),
-      ...filteredDownloads.map(r => ['download', fmtDate(r.created_at), r.client_id ? clients[r.client_id] || '' : '', r.email || '', r.terms_version, r.action, r.format, r.language, r.ip_address || ''].join(',')),
+      ...filteredAcceptances.map(r => row(['aceite', fmtDate(r.accepted_at), r.client_id ? clients[r.client_id] || '' : '', r.email || '', r.terms_version, 'accept', '', '', r.ip_address || ''])),
+      ...filteredDownloads.map(r => row(['download', fmtDate(r.created_at), r.client_id ? clients[r.client_id] || '' : '', r.email || '', r.terms_version, r.action, r.format, r.language, r.ip_address || ''])),
     ];
     downloadTextFile('termos-auditoria.csv', [header, ...lines].join('\n'));
   };

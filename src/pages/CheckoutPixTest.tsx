@@ -31,8 +31,6 @@ export default function CheckoutPixTest() {
     try {
       const { data, error } = await supabase.functions.invoke("create-pix-order", {
         body: {
-          amount: 200.0,
-          product_name: "Plano AD•SCALE - Teste Pix",
           plan_id: "test-pix",
           customer_name: name,
           customer_email: email,
