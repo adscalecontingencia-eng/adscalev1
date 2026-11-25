@@ -498,7 +498,7 @@ async function syncAccountsForApp(supabase: any, app: AppRow, report?: SyncRepor
     await reportStage("/me/businesses", "running", choice.label, "Varrendo BMs do perfil");
     try {
       bms = await paginateMeta(
-        `${META_API}/me/businesses?access_token=${encodeURIComponent(choice.token)}&fields=id,name,verification_status&limit=200`
+        `${META_API}/me/businesses?access_token=${encodeURIComponent(choice.token)}&fields=id,name,verification_status,is_disabled&limit=200`
       );
       rememberBms(bms);
       await reportStage("/me/businesses", "done", choice.label, `${bms.length} BM(s) encontradas`, bms.length);
@@ -579,6 +579,7 @@ async function syncAccountsForApp(supabase: any, app: AppRow, report?: SyncRepor
       name: bm.name,
       status: bm.verification_status || "active",
       verification_status: bm.verification_status || null,
+      is_disabled: bm.is_disabled ?? null,
       meta_app_id: ownAppId,
       last_synced_at: new Date().toISOString(),
     }));
@@ -1590,7 +1591,7 @@ async function runAccountsSyncJobResumable(supabase: any, jobId: string, appIds?
         await persist({ app: currentApp.label, endpoint: "/me/businesses", status: "running", token: choice.label, detail: "Buscando Business Managers" });
         state.bmFetchAttempts = state.bmFetchAttempts || {};
         state.bmFetchAttempts[currentApp.label] = (state.bmFetchAttempts[currentApp.label] || 0) + 1;
-        const bms = await paginateMeta(`${META_API}/me/businesses?access_token=${encodeURIComponent(choice.token)}&fields=id,name,verification_status&limit=200`);
+        const bms = await paginateMeta(`${META_API}/me/businesses?access_token=${encodeURIComponent(choice.token)}&fields=id,name,verification_status,is_disabled&limit=200`);
         state.bmFetchOk = state.bmFetchOk || {};
         state.bmFetchOk[currentApp.label] = (state.bmFetchOk[currentApp.label] || 0) + 1;
         state.seenBms = state.seenBms || {};
@@ -1602,6 +1603,8 @@ async function runAccountsSyncJobResumable(supabase: any, jobId: string, appIds?
             name: bm.name || bm.id,
             status: bm.verification_status || "active",
             verification_status: bm.verification_status || null,
+            is_disabled: bm.is_disabled ?? null,
+            last_synced_at: new Date().toISOString(),
             meta_app_id: ownAppId,
           })), { onConflict: "meta_bm_id" });
           if (error) throw error;

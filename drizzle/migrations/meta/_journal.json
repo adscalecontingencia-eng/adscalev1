@@ -141,6 +141,13 @@
       "when": 1794939510661,
       "tag": "0019_meta_insights_original_currency",
       "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "7",
+      "when": 1795567848666,
+      "tag": "0020_meta_bm_disabled_status",
+      "breakpoints": true
     }
   ]
 }

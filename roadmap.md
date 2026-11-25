@@ -1,5 +1,6 @@
 # Roadmap
 
+- [ ] Relatório de banimentos em Conexões Meta: BMs banidas, abrangência por contas e exportação CSV (aguardando sincronização completa)
 - [x] WhatsApp de suporte personalizável por agência (chat, cobrança, saldo atrasado do cliente final)
 - [x] Colaboradores da agência com permissões por seção (aba Usuários no painel da agência)
 

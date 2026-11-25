@@ -28,11 +28,12 @@ import TokenExpiryBanner from "@/components/meta/TokenExpiryBanner";
 import AreaResponsibles from "@/components/support/AreaResponsibles";
 import AdsPermissionErrorsPanel from "@/components/ads/AdsPermissionErrorsPanel";
 import ArchivedAccountsPanel from "@/components/ads/ArchivedAccountsPanel";
+import MetaBanReport from "@/components/meta/MetaBanReport";
 import { exportActiveAccountsCsv, exportArchivedAccountsCsv } from "@/lib/meta-export";
 
 type BM = {
   id: string; meta_bm_id: string; name: string; status: string | null;
-  verification_status: string | null; account_count: number | null;
+  verification_status: string | null; is_disabled: boolean | null; account_count: number | null;
   pixel_count: number | null; page_count: number | null;
   last_synced_at: string | null;
 };
@@ -381,6 +382,7 @@ export default function MetaConnections() {
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
+          <MetaBanReport bms={bms} accounts={apiAccounts} />
           <Button
             size="sm"
             variant="outline"

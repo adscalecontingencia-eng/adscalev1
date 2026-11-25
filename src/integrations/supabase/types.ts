@@ -2351,6 +2351,7 @@ export type Database = {
           account_count: number | null
           created_at: string
           id: string
+          is_disabled: boolean | null
           last_synced_at: string | null
           meta_app_id: string | null
           meta_bm_id: string
@@ -2366,6 +2367,7 @@ export type Database = {
           account_count?: number | null
           created_at?: string
           id?: string
+          is_disabled?: boolean | null
           last_synced_at?: string | null
           meta_app_id?: string | null
           meta_bm_id: string
@@ -2381,6 +2383,7 @@ export type Database = {
           account_count?: number | null
           created_at?: string
           id?: string
+          is_disabled?: boolean | null
           last_synced_at?: string | null
           meta_app_id?: string | null
           meta_bm_id?: string
