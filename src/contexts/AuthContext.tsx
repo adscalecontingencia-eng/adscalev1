@@ -1,5 +1,6 @@
 import React, { createContext, useContext, useState, useCallback, useEffect, useRef } from 'react';
 import { supabase } from '@/integrations/supabase/client';
+import { LoginError, loginFailure } from '@/lib/login-error';
 
 export type UserRole = 'admin' | 'support' | 'client' | 'partner' | 'marketplace_client';
 
@@ -26,22 +27,24 @@ interface AuthContextType {
 const AuthContext = createContext<AuthContextType | null>(null);
 
 const withTimeout = async <T,>(promise: Promise<T>, ms: number, label: string): Promise<T> => {
-  let timer: ReturnType<typeof setTimeout>;
+  let timer: ReturnType<typeof setTimeout> | undefined;
   const timeout = new Promise<never>((_, reject) => {
     timer = setTimeout(() => reject(new Error(`${label} demorou demais para responder`)), ms);
   });
   try {
     return await Promise.race([promise, timeout]);
   } finally {
-    clearTimeout(timer!);
+    if (timer !== undefined) clearTimeout(timer);
   }
 };
 
 async function fetchUserProfile(authUserId: string, email: string): Promise<User | null> {
-  const { data: roles } = await supabase
+  const { data: roles, error: roleError } = await supabase
     .from('user_roles')
     .select('role')
     .eq('user_id', authUserId);
+
+  if (roleError) throw new LoginError('unavailable');
 
   if (!roles || roles.length === 0) return null;
 
@@ -52,11 +55,12 @@ async function fetchUserProfile(authUserId: string, email: string): Promise<User
   }
 
   if (role === 'support') {
-    const { data: supportUser } = await supabase
+    const { data: supportUser, error: supportError } = await supabase
       .from('support_users')
       .select('*')
       .eq('auth_user_id', authUserId)
       .maybeSingle();
+    if (supportError) throw new LoginError('unavailable');
 
     if (supportUser) {
       return {
@@ -70,11 +74,12 @@ async function fetchUserProfile(authUserId: string, email: string): Promise<User
   }
 
   if (role === 'client') {
-    const { data: clientUser } = await supabase
+    const { data: clientUser, error: clientError } = await supabase
       .from('clients')
       .select('*')
       .eq('auth_user_id', authUserId)
       .maybeSingle();
+    if (clientError) throw new LoginError('unavailable');
 
     if (clientUser) {
       return {
@@ -84,22 +89,24 @@ async function fetchUserProfile(authUserId: string, email: string): Promise<User
         role: 'client',
       };
     }
-    const { data: member } = await supabase
+    const { data: member, error: memberError } = await supabase
       .from('agency_members')
       .select('name, email, permissions, active')
       .eq('auth_user_id', authUserId)
       .maybeSingle();
+    if (memberError) throw new LoginError('unavailable');
     if (member?.active) {
       return { id: authUserId, email: member.email || email, name: member.name, role: 'client', permissions: member.permissions || [], agencyMember: true };
     }
   }
 
   if (role === 'partner') {
-    const { data: partnerUser } = await supabase
+    const { data: partnerUser, error: partnerError } = await supabase
       .from('partners')
       .select('*')
       .eq('auth_user_id', authUserId)
       .maybeSingle();
+    if (partnerError) throw new LoginError('unavailable');
     if (partnerUser) {
       return { id: partnerUser.id, email: partnerUser.email, name: partnerUser.name, role: 'partner' };
     }
@@ -192,15 +199,20 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     const email = rawEmail.trim().toLowerCase();
     let { data, error } = await supabase.auth.signInWithPassword({ email, password });
     // Teclados/autopreenchimento às vezes adicionam espaço no fim da senha.
-    if ((error || !data.user) && password !== password.trim()) {
+    if (error && loginFailure(error) === 'invalidCredentials' && password !== password.trim()) {
       ({ data, error } = await supabase.auth.signInWithPassword({ email, password: password.trim() }));
     }
-    if (error || !data.user) return false;
+    if (error) {
+      const reason = loginFailure(error);
+      if (reason === 'invalidCredentials') return false;
+      throw new LoginError(reason);
+    }
+    if (!data.user) throw new LoginError('unavailable');
 
-    const profile = await fetchUserProfile(data.user.id, email);
+    const profile = await withTimeout(fetchUserProfile(data.user.id, email), 8000, 'Perfil');
     if (!profile) {
       await supabase.auth.signOut();
-      return false;
+      throw new LoginError('profileMissing');
     }
 
     setUser(profile);

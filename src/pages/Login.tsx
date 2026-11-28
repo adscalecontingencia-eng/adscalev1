@@ -11,6 +11,7 @@ import { lovable } from '@/integrations/lovable';
 import { useTranslation } from 'react-i18next';
 import { getTermsHref } from '@/lib/terms';
 import { useAgencyBranding } from '@/hooks/useAgencyBranding';
+import { LoginError } from '@/lib/login-error';
 
 
 const GoogleIcon = () => (
@@ -62,8 +63,8 @@ const Login: React.FC = () => {
       } else {
         supabase.functions.invoke('record-access', { body: { action: 'login', email } }).catch(() => {});
       }
-    } catch {
-      setError(tr('auth.login.loginErr'));
+    } catch (err) {
+      setError(tr(`auth.login.${err instanceof LoginError ? err.reason : 'unavailable'}`));
     } finally {
       setSubmitting(false);
     }
