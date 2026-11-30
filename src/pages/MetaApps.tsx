@@ -536,7 +536,7 @@ export default function MetaApps() {
             const scopes = app.token_scopes || [];
             const missing = REQUIRED_SCOPES.filter((s) => !scopes.includes(s));
             const vs = app.validation_status || {};
-            const isValid = !!vs.is_valid || (scopes.length > 0 && !!app.last_validated_at);
+            const isValid = !vs.revoked_reason && (!!vs.is_valid || (scopes.length > 0 && !!app.last_validated_at));
             const expired = app.token_expires_at && new Date(app.token_expires_at).getTime() < Date.now();
             const currentBusy = busy[app.id];
             const result = syncResults[app.id];

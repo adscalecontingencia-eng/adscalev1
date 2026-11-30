@@ -158,7 +158,11 @@
     "expiresIn": "— vence em {{count}} dia(s) ({{date}}).",
     "newToken": "Gerar novo token",
     "extend": "Estender token (60 dias)",
-    "paste": "Colar o token novo em Apps Meta →"
+    "paste": "Colar o token novo em Apps Meta →",
+    "revoked": "Token da Meta recusado pelo Facebook",
+    "revokedSession": "— invalidado pelo Facebook antes do vencimento (senha do perfil alterada ou sessão encerrada por segurança). Gere um token novo.",
+    "revokedCheckpoint": "— o perfil caiu em verificação de segurança do Facebook. Entre no Facebook com ele, conclua a verificação e gere um token novo.",
+    "revokedOther": "— o Facebook recusou este token. Gere um token novo."
    },
    "guide": {
     "h1": "Antes de qualquer coisa: <b>garanta que o System User existe</b> e que ele tem acesso às contas de anúncio que você quer sincronizar.",
@@ -846,7 +850,11 @@
     "expiresIn": "— expires in {{count}} day(s) ({{date}}).",
     "newToken": "Generate new token",
     "extend": "Extend token (60 days)",
-    "paste": "Paste the new token in Meta Apps →"
+    "paste": "Paste the new token in Meta Apps →",
+    "revoked": "Meta token rejected by Facebook",
+    "revokedSession": "— invalidated by Facebook before its expiry date (profile password changed or session closed for security). Generate a new token.",
+    "revokedCheckpoint": "— the profile hit a Facebook security check. Log in to Facebook with it, complete the check and generate a new token.",
+    "revokedOther": "— Facebook rejected this token. Generate a new token."
    },
    "guide": {
     "h1": "First of all: <b>make sure the System User exists</b> and that it has access to the ad accounts you want to sync.",
@@ -1534,7 +1542,11 @@
     "expiresIn": "— vence en {{count}} día(s) ({{date}}).",
     "newToken": "Generar nuevo token",
     "extend": "Extender token (60 días)",
-    "paste": "Pegar el token nuevo en Apps Meta →"
+    "paste": "Pegar el token nuevo en Apps Meta →",
+    "revoked": "Token de Meta rechazado por Facebook",
+    "revokedSession": "— invalidado por Facebook antes del vencimiento (contraseña del perfil cambiada o sesión cerrada por seguridad). Genera un token nuevo.",
+    "revokedCheckpoint": "— el perfil entró en verificación de seguridad de Facebook. Entra en Facebook con él, completa la verificación y genera un token nuevo.",
+    "revokedOther": "— Facebook rechazó este token. Genera un token nuevo."
    },
    "guide": {
     "h1": "Antes que nada: <b>asegúrate de que el System User exista</b> y de que tenga acceso a las cuentas publicitarias que quieres sincronizar.",

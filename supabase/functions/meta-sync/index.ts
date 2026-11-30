@@ -13,6 +13,7 @@
 // Optional: { app_ids: ["uuid", ...] } restricts the run to a subset of apps.
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { createFxConverter, convertInsightRow } from "./fx.ts";
+import { describeTokenFailure, tokenProblemsByApp } from "./token-error.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -374,6 +375,29 @@ async function loadActiveApps(supabase: any, appIds?: string[]): Promise<AppRow[
     system_user_token: r.system_user_token,
     user_access_token: r.user_access_token,
   }));
+}
+
+// Grava em meta_apps quando o Facebook recusou o token do perfil nesta
+// sincronização (e limpa o aviso quando ele voltou a funcionar), para a tela
+// avisar mesmo com a data de vencimento ainda no futuro.
+async function recordTokenHealth(supabase: any, apps: AppRow[], entries: any[]) {
+  const problems = new Map(tokenProblemsByApp(entries).map((p) => [p.app, p]));
+  for (const app of apps) {
+    if (app.id === "00000000-0000-0000-0000-000000000000") continue;
+    const problem = problems.get(app.label)?.user || null;
+    const { data } = await supabase.from("meta_apps").select("validation_status").eq("id", app.id).maybeSingle();
+    const vs = (data?.validation_status && typeof data.validation_status === "object") ? { ...data.validation_status } : {};
+    if (problem) {
+      if (vs.revoked_reason === problem) continue;
+      await supabase.from("meta_apps").update({
+        validation_status: { ...vs, is_valid: false, revoked_reason: problem, revoked_at: new Date().toISOString() },
+      }).eq("id", app.id);
+    } else if (vs.revoked_reason) {
+      delete vs.revoked_reason;
+      delete vs.revoked_at;
+      await supabase.from("meta_apps").update({ validation_status: { ...vs, is_valid: true } }).eq("id", app.id);
+    }
+  }
 }
 
 // ---- Per-app sync routines ----------------------------------------------------
@@ -1551,10 +1575,12 @@ async function runAccountsSyncJobResumable(supabase: any, jobId: string, appIds?
         message: failedWithoutAccounts
           ? (onlyQuotaErrors
               ? `Limite de uso da API do Facebook atingido em todos os apps (100%+ da cota). Aguarde ~${Math.max(1, waitMin)} min e tente novamente — não é falha do sistema, é o Facebook pausando as requisições.`
-              : `Falhou: nenhuma conta sincronizada. Último erro: ${(actualErrors.at(-1)?.erro || actualErrors.at(-1)?.fatal || "ver diagnóstico").slice(0, 240)}`)
+              : (describeTokenFailure([...stageEvents, ...actualErrors])
+                  || `Falhou: nenhuma conta sincronizada. Último erro: ${(actualErrors.at(-1)?.erro || actualErrors.at(-1)?.fatal || "ver diagnóstico").slice(0, 240)}`))
           : `Concluído: ${state.syncedCount} contas sincronizadas`,
         errors: [state, ...stageEvents.slice(-MAX_STAGE_EVENTS), ...actualErrors.slice(-40)],
       });
+      try { await recordTokenHealth(supabase, apps, [...stageEvents, ...actualErrors]); } catch (e) { console.error("recordTokenHealth", e); }
       if (!failedWithoutAccounts && state.syncedCount > 0) await cleanupMissingAccounts(supabase);
       return;
     }
