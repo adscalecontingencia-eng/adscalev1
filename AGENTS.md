@@ -31,6 +31,6 @@
 - Presentation client logins for the rental dashboard (listed in `SHOWCASE_CLIENTS`, `src/lib/showcase-client.ts`) get deterministic simulated accounts/insights/saved accounts/pages client-side in ClientDashboard, with no DB writes and no visible "demo" wording — same rule as agency demo: never seed fake Meta rows.
 - Edge functions writing `meta_apps` use `requireAdmin()`, not `requireStaff()` — table is admin-only, service role bypasses RLS.
 - Staff access to `clients` is RLS via `staff_has_perm()` (writes need the `clients` section) — menu permissions are not a security boundary.
-- `agency_sub_clients.client_id` is set only by signup or staff (`agency_sub_clients_client_guard`) — it opens a client's data to the agency.
+- `agency_sub_clients.client_id` is set only by signup or staff (trigger guard) — it opens client data to the agency.
 - `client-signup` answers the same for new and existing e-mails; payment logs never hold payer e-mail/name.
 - Account `status='active'` counts only while Meta returns it: use `displayStatuses()`/`currentAccountStatus()` or `archived_at is null`.
