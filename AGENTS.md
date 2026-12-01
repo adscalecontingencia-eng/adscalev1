@@ -29,7 +29,7 @@
 - Translated strings with markup go through `trHtml()` (escapes interpolated values) before `dangerouslySetInnerHTML`, never `tr()` — client/agency names are user-entered and would otherwise be injected as HTML.
 - Staff collaborator (role support) page access comes only from `canStaffOpen()` in `src/lib/staff-permissions.ts`, enforced in DashboardLayout for both the menu and direct URLs — the menu and the route guard must never disagree.
 - Presentation client logins for the rental dashboard (listed in `SHOWCASE_CLIENTS`, `src/lib/showcase-client.ts`) get deterministic simulated accounts/insights/saved accounts/pages client-side in ClientDashboard, with no DB writes and no visible "demo" wording — same rule as agency demo: never seed fake Meta rows.
-- Edge functions that write `meta_apps` use `requireAdmin()` from `_shared/auth.ts`, never `requireStaff()` — the table's update policy is admin-only and the service-role client would bypass it.
-- Staff access to `clients` is decided in RLS by `staff_has_perm()` (admin, or support with a matching `support_users.permissions` section): writes need `clients`, reads need any section that shows clients — menu permissions alone are not a security boundary.
-- `agency_sub_clients.client_id` can only be set by the signup function (service role) or staff, enforced by `agency_sub_clients_client_guard` — that link opens a client's data to the agency.
-- `client-signup` returns the same success body for new and already-registered e-mails, and payment functions never log payer e-mail/name — no account enumeration or contact data in logs.
+- Edge functions that write `meta_apps` use `requireAdmin()` (`_shared/auth.ts`), not `requireStaff()` — the table is admin-only and service role bypasses RLS.
+- Staff access to `clients` is RLS via `staff_has_perm()`: writes need the `clients` section, reads any section that shows clients — menu permissions are not a security boundary.
+- `agency_sub_clients.client_id` is set only by signup (service role) or staff (`agency_sub_clients_client_guard`) — the link opens a client's data to the agency.
+- `client-signup` answers identically for new and existing e-mails; payment functions never log payer e-mail/name.
