@@ -32,5 +32,5 @@
 - Edge functions writing `meta_apps` use `requireAdmin()`, not `requireStaff()` — table is admin-only, service role bypasses RLS.
 - Staff access to `clients` is RLS via `staff_has_perm()` (writes need the `clients` section) — menu permissions are not a security boundary.
 - `agency_sub_clients.client_id` is set only by signup or staff (`agency_sub_clients_client_guard`) — it opens a client's data to the agency.
-- `client-signup` answers identically for new and existing e-mails; payment functions never log payer e-mail/name.
-- Stored account `status='active'` is trusted only while Meta returns the account: use `displayStatuses()`/`currentAccountStatus()` or filter `archived_at is null` — archived rows keep their last status.
+- `client-signup` answers the same for new and existing e-mails; payment logs never hold payer e-mail/name.
+- Account `status='active'` counts only while Meta returns it: use `displayStatuses()`/`currentAccountStatus()` or `archived_at is null`.
