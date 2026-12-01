@@ -56,7 +56,7 @@ const Dashboard: React.FC = () => {
     const fetchData = async () => {
       const [txRes, clientRes, accRes] = await Promise.all([
         supabase.from('transactions').select('*').eq('status', 'confirmado'),
-        supabase.from('clients').select('*'),
+        supabase.rpc('get_staff_dashboard_clients'),
         supabase.from('meta_ad_accounts').select('id,status,account_status'),
       ]);
       // Só Pago/Recebido; estornos/reembolsos abatem o lançamento original; transferências ficam fora.

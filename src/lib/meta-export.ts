@@ -28,7 +28,7 @@ function download(filename: string, csv: string) {
 }
 
 export async function exportActiveAccountsCsv() {
-  const [accRes, asnRes, cliRes, bmRes] = await Promise.all([
+  const [accRes, asnRes, cliRes, bmRes, directory] = await Promise.all([
     fetchAllRows((f, t) => supabase
       .from("meta_ad_accounts")
       .select(
@@ -46,12 +46,14 @@ export async function exportActiveAccountsCsv() {
       .from("clients")
       .select("id,name,company_name,payment_type,percentage_value,fixed_value"),
     supabase.from("meta_business_managers").select("id,name,meta_bm_id"),
+    supabase.rpc("get_staff_client_directory"),
   ]);
 
   const accounts = (accRes.data as any[]) || [];
   const asnByAcc = new Map<string, string>();
   ((asnRes.data as any[]) || []).forEach((a) => asnByAcc.set(a.ad_account_id, a.client_id));
   const clientById = new Map<string, any>();
+  (directory.data || []).forEach((c) => clientById.set(c.id, c));
   ((cliRes.data as any[]) || []).forEach((c) => clientById.set(c.id, c));
   const bmById = new Map<string, any>();
   ((bmRes.data as any[]) || []).forEach((b) => bmById.set(b.id, b));
@@ -99,11 +101,11 @@ export async function exportActiveAccountsCsv() {
       client?.name || "",
       client?.company_name || "",
       client?.payment_type || "",
-      pct || 0,
-      Number(client?.fixed_value) || 0,
+      client?.payment_type ? pct : null,
+      client?.payment_type ? Number(client?.fixed_value) || 0 : null,
       a.currency || "",
       spend,
-      commission,
+      client?.payment_type ? commission : null,
       a.score ?? "",
       a.score_label ?? "",
       a.last_synced_at ? format(new Date(a.last_synced_at), "dd/MM/yyyy HH:mm") : "",

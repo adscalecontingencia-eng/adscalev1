@@ -121,7 +121,7 @@ export const NotificationCenter: React.FC = () => {
   const load = async () => {
     setLoading(true);
     try {
-      const [accRes, bmRes, logRes, reqRes] = await Promise.all([
+      const [accRes, bmRes, logRes, reqRes, directory] = await Promise.all([
         supabase
           .from("meta_ad_accounts")
           .select("id, name, meta_account_id, status, disable_reason, disable_reason_label, owner_business_name, updated_at, bm:meta_business_managers(name, primary_page)")
@@ -141,12 +141,17 @@ export const NotificationCenter: React.FC = () => {
           .limit(30),
         supabase
           .from("support_requests")
-          .select("id, request_type, description, quantity, status, bm_meta_id, created_at, client:clients(name)")
+          .select("id, client_id, request_type, description, quantity, status, bm_meta_id, created_at")
           .in("status", ["pendente", "em_andamento"])
           .or("agency_client_id.is.null,forwarded_to_adscale_at.not.is.null")
           .order("created_at", { ascending: false })
           .limit(30),
+        supabase.rpc("get_staff_client_directory"),
       ]);
+      if (reqRes.data) {
+        const byId = new Map((directory.data ?? []).map(c => [c.id, c]));
+        reqRes.data.forEach((r: any) => { r.client = byId.get(r.client_id) ?? null; });
+      }
 
       // Collaborators only get alerts from sections they were given, and links they can open.
       const blockLogPath = canStaffOpen(authUser, "/block-log") ? "/block-log" : "/meta-connections";

@@ -162,6 +162,13 @@
       "when": 1796095627051,
       "tag": "0022_staff_client_permissions_and_sub_client_guard",
       "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "7",
+      "when": 1796098114413,
+      "tag": "0023_restrict_full_client_reads_to_clients_permission",
+      "breakpoints": true
     }
   ]
 }

@@ -41,13 +41,15 @@ export default function WeeklyInvoices() {
 
   const load = useCallback(async () => {
     setLoading(true);
-    const { data, error } = await supabase
-      .from('billing_invoices')
-      .select('id, client_id, week_start, week_end, amount_usd, amount_brl, fx_rate, status, due_date, paid_at, reminders_sent, ticket_url, clients(name, email)')
-      .order('week_start', { ascending: false })
-      .limit(300);
+    const [{ data, error }, directory] = await Promise.all([
+      supabase.from('billing_invoices')
+        .select('id, client_id, week_start, week_end, amount_usd, amount_brl, fx_rate, status, due_date, paid_at, reminders_sent, ticket_url, clients(name, email)')
+        .order('week_start', { ascending: false }).limit(300),
+      supabase.rpc('get_staff_client_directory'),
+    ]);
     if (error) toast.error(error.message);
-    setRows((data ?? []) as any);
+    const byId = new Map((directory.data ?? []).map(c => [c.id, c]));
+    setRows((data ?? []).map(r => ({ ...r, clients: r.clients ?? { name: byId.get(r.client_id)?.name ?? null, email: null } })) as Invoice[]);
     setLoading(false);
   }, []);
 

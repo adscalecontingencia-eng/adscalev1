@@ -123,7 +123,7 @@ export default function AdsDashboard() {
     const [b, a, c, asn] = await Promise.all([
       supabase.from("meta_business_managers").select("id, name").neq("status", "removed").order("name"),
       fetchAllRows((f, t) => supabase.from("meta_ad_accounts").select("id, name, meta_account_id, bm_id, currency, status, last_synced_at, last_sync_error_code, archived_at").order("name").order("id").range(f, t)),
-      supabase.from("clients").select("id, name").order("name"),
+      supabase.rpc("get_staff_client_directory"),
       // Load ALL assignments (including inactive/expired) so historical spend
       // stays attributed to the client that owned the account on that date.
       // Order by effective_from desc so resolveClientForSpend picks the most

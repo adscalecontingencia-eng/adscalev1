@@ -32,7 +32,7 @@ export interface AccountCardData {
   shared_with_businesses?: { id: string; name: string; verification_status?: string | null }[] | null;
 }
 
-interface Client { id: string; name: string; email: string }
+interface Client { id: string; name: string; email?: string }
 
 interface Props {
   account: AccountCardData;

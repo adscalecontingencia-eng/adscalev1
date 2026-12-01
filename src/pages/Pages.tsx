@@ -52,11 +52,11 @@ const PagesAdmin: React.FC = () => {
         .from('meta_pages')
         .select('id, meta_page_id, name, category, fan_count, followers_count, created_time, picture_url, is_published, is_restricted, bm_id, last_synced_at, bm:meta_business_managers(id, name)')
         .order('followers_count', { ascending: false, nullsFirst: false }),
-      supabase.from('clients').select('id, name, company_name').order('name'),
+      supabase.rpc('get_staff_client_directory'),
       supabase.from('meta_business_managers').select('id, name').order('name'),
       supabase
         .from('meta_page_assignments')
-        .select('id, page_id, client_id, active, client:clients(id, name)')
+        .select('id, page_id, client_id, active')
         .eq('active', true),
     ]);
 
@@ -69,7 +69,7 @@ const PagesAdmin: React.FC = () => {
       assignByPage.set(a.page_id, {
         id: a.id,
         client_id: a.client_id,
-        client_name: a.client?.name || '—',
+        client_name: clientsRes.data?.find(c => c.id === a.client_id)?.name || '—',
       });
     });
 

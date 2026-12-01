@@ -48,7 +48,7 @@ type Account = AccountCardData & {
   shared_with_businesses: { id: string; name: string; verification_status?: string | null }[] | null;
 };
 type Assignment = { ad_account_id: string; client_id: string; active: boolean };
-type Client = { id: string; name: string; email: string; company_name?: string | null };
+type Client = { id: string; name: string; company_name?: string | null };
 
 export default function MetaConnections() {
   const [bms, setBms] = useState<BM[]>([]);
@@ -79,7 +79,7 @@ export default function MetaConnections() {
       supabase.from("meta_business_managers").select("*").neq("status", "removed").order("name"),
       fetchAllRows((f, t) => supabase.from("meta_ad_accounts").select("*").is("archived_at", null).order("score", { ascending: true }).order("id").range(f, t)),
       fetchAllRows((f, t) => supabase.from("meta_ad_account_assignments").select("ad_account_id, client_id, active").eq("active", true).order("ad_account_id").range(f, t)),
-      supabase.from("clients").select("id, name, email, company_name").order("name"),
+      supabase.rpc("get_staff_client_directory"),
     ]);
     if (!b.error) setBms((b.data as BM[]) || []);
     if (!a.error) setAccounts(((a.data as unknown) as Account[]) || []);

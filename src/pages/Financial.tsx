@@ -106,7 +106,7 @@ const Financial: React.FC = () => {
   const fetchData = async () => {
     const [txRes, clientRes, supRes, accRes] = await Promise.all([
       supabase.from('transactions').select('*').order('created_at', { ascending: false }),
-      supabase.from('clients').select('id, name'),
+      supabase.rpc('get_staff_client_directory'),
       supabase.from('suppliers' as any).select('id, name').order('name'),
       supabase.from('financial_accounts').select('*').order('name'),
     ]);

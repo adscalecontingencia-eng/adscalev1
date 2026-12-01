@@ -4354,6 +4354,24 @@ export type Database = {
       }
       get_referral_statement: { Args: { _client_id?: string }; Returns: Json }
       get_referral_summary: { Args: { _client_id?: string }; Returns: Json }
+      get_staff_client_directory: {
+        Args: never
+        Returns: {
+          company_name: string
+          id: string
+          name: string
+        }[]
+      }
+      get_staff_dashboard_clients: {
+        Args: never
+        Returns: {
+          ad_accounts: number
+          client_type: string
+          company_name: string
+          id: string
+          name: string
+        }[]
+      }
       has_role: {
         Args: {
           _role: Database["public"]["Enums"]["app_role"]

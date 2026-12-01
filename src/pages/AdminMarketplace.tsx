@@ -120,12 +120,14 @@ const AdminMarketplace: React.FC = () => {
   };
 
   const refreshOrders = async () => {
-    const { data } = await supabase
-      .from("orders")
-      .select("*, clients(name, email), order_items(*, products(name)), payments(*)")
-      .order("created_at", { ascending: false })
-      .limit(200);
-    setOrders(data || []);
+    const [{ data }, directory] = await Promise.all([
+      supabase.from("orders")
+        .select("*, clients(name, email), order_items(*, products(name)), payments(*)")
+        .order("created_at", { ascending: false }).limit(200),
+      supabase.rpc("get_staff_client_directory"),
+    ]);
+    const byId = new Map((directory.data ?? []).map(c => [c.id, c]));
+    setOrders((data || []).map(r => ({ ...r, clients: r.clients ?? byId.get(r.client_id) ?? null })));
   };
 
   useEffect(() => {

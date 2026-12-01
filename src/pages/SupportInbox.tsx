@@ -31,11 +31,12 @@ const SupportInbox: React.FC = () => {
   const load = async () => {
     const [m, r, c] = await Promise.all([
       supabase.from('support_chat_messages').select('id, client_id, role, content, created_at').order('created_at', { ascending: true }).limit(2000),
-      supabase.from('support_requests').select('id, client_id, request_type, description, quantity, status, created_at, bm_meta_id, agency_client_id, agency_bm_id, agency_notes, client:clients(name, company_name)').or('agency_client_id.is.null,forwarded_to_adscale_at.not.is.null').order('created_at', { ascending: false }).limit(500),
-      supabase.from('clients').select('id, name'),
+      supabase.from('support_requests').select('id, client_id, request_type, description, quantity, status, created_at, bm_meta_id, agency_client_id, agency_bm_id, agency_notes').or('agency_client_id.is.null,forwarded_to_adscale_at.not.is.null').order('created_at', { ascending: false }).limit(500),
+      supabase.rpc('get_staff_client_directory'),
     ]);
     setMsgs((m.data as Msg[]) ?? []);
-    setReqs((r.data as any) ?? []);
+    const byId = new Map((c.data ?? []).map(client => [client.id, client]));
+    setReqs((r.data ?? []).map(request => ({ ...request, client: byId.get(request.client_id) ?? null })));
     setClients(Object.fromEntries((c.data ?? []).map((x: any) => [x.id, x.name])));
   };
 

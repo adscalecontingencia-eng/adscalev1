@@ -42,12 +42,16 @@ const Support: React.FC = () => {
   const [clientRequests, setClientRequests] = useState<any[]>([]);
 
   const loadClientRequests = async () => {
-    const { data } = await supabase
-      .from('support_requests')
-      .select('*, client:clients(name, email, company_name)')
-      .or('agency_client_id.is.null,forwarded_to_adscale_at.not.is.null')
-      .order('created_at', { ascending: false });
-    if (data) setClientRequests(data);
+    const [requests, directory] = await Promise.all([
+      supabase.from('support_requests').select('*')
+        .or('agency_client_id.is.null,forwarded_to_adscale_at.not.is.null')
+        .order('created_at', { ascending: false }),
+      supabase.rpc('get_staff_client_directory'),
+    ]);
+    if (requests.data && directory.data) {
+      const byId = new Map(directory.data.map(c => [c.id, c]));
+      setClientRequests(requests.data.map(r => ({ ...r, client: byId.get(r.client_id) ?? null })));
+    }
   };
 
   const loadTasks = async () => {
@@ -62,7 +66,7 @@ const Support: React.FC = () => {
     const fetchData = async () => {
       const [supRes, cliRes] = await Promise.all([
         supabase.from('support_users').select('id, name'),
-        supabase.from('clients').select('id, name'),
+        supabase.rpc('get_staff_client_directory'),
       ]);
       if (supRes.data) setSupportUsers(supRes.data);
       if (cliRes.data) setClients(cliRes.data);
