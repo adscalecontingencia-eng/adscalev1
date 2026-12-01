@@ -3,6 +3,7 @@ import { tr } from '@/i18n';
 import { getDateLocale } from '@/i18n/format';
 import { supabase } from "@/integrations/supabase/client";
 import { fetchAllRows } from "@/lib/fetch-all";
+import { displayStatuses } from "@/lib/meta-account-stats";
 import { Card } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { toast } from "sonner";
@@ -134,7 +135,7 @@ export default function SalesAdsDashboard() {
     if (!selectedAppId) return;
     const [b, a, c, asn] = await Promise.all([
       supabase.from("meta_business_managers").select("id, name, meta_app_id").eq("meta_app_id", selectedAppId).order("name"),
-      fetchAllRows((f, t) => supabase.from("meta_ad_accounts").select("id, name, meta_account_id, bm_id, currency, status, last_synced_at, meta_app_id").eq("meta_app_id", selectedAppId).order("name").order("id").range(f, t)),
+      fetchAllRows((f, t) => supabase.from("meta_ad_accounts").select("id, name, meta_account_id, bm_id, currency, status, last_synced_at, meta_app_id, last_sync_error_code, archived_at").eq("meta_app_id", selectedAppId).order("name").order("id").range(f, t)),
       supabase.from("clients").select("id, name").order("name"),
       fetchAllRows((f, t) => supabase.from("meta_ad_account_assignments")
         .select("ad_account_id, client_id, active, effective_from, effective_to")
@@ -143,7 +144,8 @@ export default function SalesAdsDashboard() {
         .range(f, t)),
     ]);
     setBms((b.data as BM[]) || []);
-    const accs = (a.data as Account[]) || [];
+    const shown = displayStatuses((a.data as any[]) || []);
+    const accs = ((a.data as any[]) || []).map((x) => ({ ...x, status: shown.get(x.id) ?? x.status })) as Account[];
     setAccounts(accs);
     setClients((c.data as Client[]) || []);
     setAssignments((asn.data as Assignment[]) || []);

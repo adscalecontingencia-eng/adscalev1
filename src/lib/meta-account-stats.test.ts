@@ -49,3 +49,16 @@ describe("meta account stats", () => {
     expect(st.get("d")).toBe("blocked");
   });
 });
+
+import { currentAccountStatus } from "@/components/agency/agency-accounts";
+describe("agency account status", () => {
+  it("does not keep a stale active for archived or no-permission accounts", () => {
+    const out = currentAccountStatus([
+      { account_status: 1 },
+      { account_status: 1, archived_at: "2026-11-01T00:00:00Z" },
+      { account_status: 1, last_sync_error_code: 190 },
+      { account_status: 2, archived_at: "2026-11-01T00:00:00Z" },
+    ]);
+    expect(out.map((a) => a.account_status)).toEqual([1, null, null, 2]);
+  });
+});

@@ -33,3 +33,4 @@
 - Staff access to `clients` is RLS via `staff_has_perm()`: writes need the `clients` section, reads any section that shows clients — menu permissions are not a security boundary.
 - `agency_sub_clients.client_id` is set only by signup (service role) or staff (`agency_sub_clients_client_guard`) — the link opens a client's data to the agency.
 - `client-signup` answers identically for new and existing e-mails; payment functions never log payer e-mail/name.
+- A stored `meta_ad_accounts.status='active'` is only trusted while Meta still returns the account: screens outside Meta Connections use `displayStatuses()`/`currentAccountStatus()` or filter `archived_at is null` — archived accounts keep their last status forever.

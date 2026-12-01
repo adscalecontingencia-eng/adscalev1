@@ -22,7 +22,7 @@ import { brandVars as brandVarsRaw, applyHeadBranding, FAVICON_HINT } from '@/ho
 const brandVars = (hex?: string | null) => brandVarsRaw(hex) as React.CSSProperties | undefined;
 import { AGENCY_TERMS_VERSION, getAgencyTerms, hashTerms, downloadAgencyTerms } from '@/lib/agency-terms';
 import { isBelowFloor } from '@/lib/agency-tiers';
-import { ACCOUNT_FIELDS, DEMO_ACCOUNTS, DEMO_AGENCY_EMAIL, DEMO_LINKS } from '@/components/agency/agency-accounts';
+import { ACCOUNT_FIELDS, currentAccountStatus, DEMO_ACCOUNTS, DEMO_AGENCY_EMAIL, DEMO_LINKS } from '@/components/agency/agency-accounts';
 import { AgencyAccountsTable } from '@/components/agency/AgencyAccountsTable';
 import { SubClientView } from '@/components/agency/SubClientView';
 import { AgencyClientsSection } from '@/components/agency/AgencyClientsSection';
@@ -157,7 +157,7 @@ const AgencyPanel: React.FC = () => {
       ]));
     } else {
       setSummary(s.data);
-      setAccounts((as.data || []).map((x: any) => x.ad_account).filter(Boolean));
+      setAccounts(currentAccountStatus((as.data || []).map((x: any) => x.ad_account).filter(Boolean)));
       setLinks(l.data || []); setCredits(c.data || []);
     }
     setTiers(t.data || []); setPlatform(p.data || []);

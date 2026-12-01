@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { tr } from '@/i18n';
 import { supabase } from "@/integrations/supabase/client";
+import { displayStatuses } from "@/lib/meta-account-stats";
 import { fetchAllRows } from "@/lib/fetch-all";
 import { Card } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -121,7 +122,7 @@ export default function AdsDashboard() {
   const loadMeta = async () => {
     const [b, a, c, asn] = await Promise.all([
       supabase.from("meta_business_managers").select("id, name").neq("status", "removed").order("name"),
-      fetchAllRows((f, t) => supabase.from("meta_ad_accounts").select("id, name, meta_account_id, bm_id, currency, status, last_synced_at").order("name").order("id").range(f, t)),
+      fetchAllRows((f, t) => supabase.from("meta_ad_accounts").select("id, name, meta_account_id, bm_id, currency, status, last_synced_at, last_sync_error_code, archived_at").order("name").order("id").range(f, t)),
       supabase.from("clients").select("id, name").order("name"),
       // Load ALL assignments (including inactive/expired) so historical spend
       // stays attributed to the client that owned the account on that date.
@@ -135,7 +136,8 @@ export default function AdsDashboard() {
         .range(f, t)),
     ]);
     setBms((b.data as BM[]) || []);
-    setAccounts((a.data as Account[]) || []);
+    const shown = displayStatuses((a.data as any[]) || []);
+    setAccounts(((a.data as any[]) || []).map((x) => ({ ...x, status: shown.get(x.id) ?? x.status })) as Account[]);
     setClients((c.data as Client[]) || []);
     setAssignments((asn.data as Assignment[]) || []);
     // last sync = max last_synced_at across accounts

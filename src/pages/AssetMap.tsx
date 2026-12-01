@@ -351,7 +351,7 @@ export default function AssetMap() {
     setLoading(true);
     const [b, a] = await Promise.all([
       supabase.from("meta_business_managers").select("*").neq("status", "removed").order("name"),
-      fetchAllRows((f, t) => supabase.from("meta_ad_accounts").select("*").order("name").order("id").range(f, t)),
+      fetchAllRows((f, t) => supabase.from("meta_ad_accounts").select("*").is("archived_at", null).order("name").order("id").range(f, t)),
     ]);
     setBms((b.data as any) || []);
     setAccounts((a.data as any) || []);

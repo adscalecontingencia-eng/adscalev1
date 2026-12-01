@@ -1,6 +1,7 @@
 // Shared helpers for agency ad-account display (status, health) and demo data.
 import { scoreLabel } from '@/lib/meta-labels';
 import { tr } from '@/i18n';
+import { PERMISSION_ERROR_CODES } from '@/lib/meta-account-stats';
 
 export type AgencyAccount = {
   id: string;
@@ -19,7 +20,7 @@ export type AgencyAccount = {
 };
 
 export const ACCOUNT_FIELDS =
-  'id, name, meta_account_id, account_status, amount_spent, balance, spend_cap, currency, score, score_label, disable_reason_label, last_synced_at';
+  'id, name, meta_account_id, account_status, amount_spent, balance, spend_cap, currency, score, score_label, disable_reason_label, last_synced_at, last_sync_error_code, archived_at';
 
 export function accountState(status: number | null | undefined): { label: string; tone: 'ok' | 'warn' | 'bad' } {
   switch (status) {
@@ -59,3 +60,15 @@ export const DEMO_ACCOUNTS: AgencyAccount[] = [
 
 // demo account -> index of sub-client it belongs to (by name order)
 export const DEMO_LINKS: Record<string, number | null> = { 'demo-1': 1, 'demo-2': 1, 'demo-3': 0, 'demo-4': 0, 'demo-5': null };
+
+/**
+ * An "active" stored for an account Meta no longer returns (archived or permission
+ * error) is stale: show it as unknown instead of active.
+ */
+export function currentAccountStatus<T extends { account_status: number | null; archived_at?: string | null; last_sync_error_code?: number | string | null }>(accounts: T[]): T[] {
+  return accounts.map((a) =>
+    a.account_status === 1 && (a.archived_at || PERMISSION_ERROR_CODES.includes(Number(a.last_sync_error_code)))
+      ? { ...a, account_status: null }
+      : a,
+  );
+}

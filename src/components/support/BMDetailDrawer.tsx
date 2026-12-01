@@ -33,7 +33,7 @@ const BMDetailDrawer: React.FC<{
       supabase.from('bm_profiles').select('*').eq('bm_id', bm.id),
       supabase.from('bm_backups').select('*').order('name'),
       supabase.from('bm_backup_assignments').select('backup_id').eq('bm_id', bm.id),
-      supabase.from('meta_ad_accounts').select('id, meta_account_id, name, status').eq('bm_id', bm.id).order('name'),
+      supabase.from('meta_ad_accounts').select('id, meta_account_id, name, status').eq('bm_id', bm.id).is('archived_at', null).order('name'),
     ]);
     setProfiles((p.data || []) as Profile[]);
     setBackups((b.data || []) as Backup[]);

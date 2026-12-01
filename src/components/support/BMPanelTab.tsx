@@ -37,7 +37,7 @@ const BMPanelTab: React.FC = () => {
   const load = async () => {
     const [b, a, asn, bk, ba, p, s] = await Promise.all([
       supabase.from('meta_business_managers').select('id, meta_bm_id, name, status, verification_status, account_count').order('name'),
-      supabase.from('meta_ad_accounts').select('id, bm_id, status'),
+      supabase.from('meta_ad_accounts').select('id, bm_id, status').is('archived_at', null),
       supabase.from('meta_ad_account_assignments').select('ad_account_id, active').eq('active', true),
       supabase.from('bm_backups').select('id, name'),
       supabase.from('bm_backup_assignments').select('bm_id, backup_id'),
