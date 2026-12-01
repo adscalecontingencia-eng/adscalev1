@@ -29,8 +29,8 @@
 - Translated strings with markup go through `trHtml()` (escapes interpolated values) before `dangerouslySetInnerHTML`, never `tr()` — client/agency names are user-entered and would otherwise be injected as HTML.
 - Staff collaborator (role support) page access comes only from `canStaffOpen()` in `src/lib/staff-permissions.ts`, enforced in DashboardLayout for both the menu and direct URLs — the menu and the route guard must never disagree.
 - Presentation client logins for the rental dashboard (listed in `SHOWCASE_CLIENTS`, `src/lib/showcase-client.ts`) get deterministic simulated accounts/insights/saved accounts/pages client-side in ClientDashboard, with no DB writes and no visible "demo" wording — same rule as agency demo: never seed fake Meta rows.
-- Edge functions that write `meta_apps` use `requireAdmin()` (`_shared/auth.ts`), not `requireStaff()` — the table is admin-only and service role bypasses RLS.
-- Staff access to `clients` is RLS via `staff_has_perm()`: writes need the `clients` section, reads any section that shows clients — menu permissions are not a security boundary.
-- `agency_sub_clients.client_id` is set only by signup (service role) or staff (`agency_sub_clients_client_guard`) — the link opens a client's data to the agency.
+- Edge functions writing `meta_apps` use `requireAdmin()`, not `requireStaff()` — table is admin-only, service role bypasses RLS.
+- Staff access to `clients` is RLS via `staff_has_perm()` (writes need the `clients` section) — menu permissions are not a security boundary.
+- `agency_sub_clients.client_id` is set only by signup or staff (`agency_sub_clients_client_guard`) — it opens a client's data to the agency.
 - `client-signup` answers identically for new and existing e-mails; payment functions never log payer e-mail/name.
-- A stored `meta_ad_accounts.status='active'` is only trusted while Meta still returns the account: screens outside Meta Connections use `displayStatuses()`/`currentAccountStatus()` or filter `archived_at is null` — archived accounts keep their last status forever.
+- Stored account `status='active'` is trusted only while Meta returns the account: use `displayStatuses()`/`currentAccountStatus()` or filter `archived_at is null` — archived rows keep their last status.
