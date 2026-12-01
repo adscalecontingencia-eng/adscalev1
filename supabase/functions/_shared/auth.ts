@@ -51,3 +51,30 @@ export async function requireStaff(
   if (!(await hasStaffRole(uid))) return { error: fail("Forbidden", 403) };
   return { error: null, userId: uid, service: false };
 }
+
+export async function hasAdminRole(userId: string): Promise<boolean> {
+  const admin = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
+  const { data: roles } = await admin.from("user_roles").select("role").eq("user_id", userId);
+  return (roles ?? []).some((r: any) => r.role === "admin");
+}
+
+/**
+ * Requires the caller to be the service role (internal/cron) or a logged-in admin.
+ * Use for operations the database reserves for admins (e.g. writing meta_apps).
+ */
+export async function requireAdmin(
+  req: Request,
+  corsHeaders: Record<string, string>,
+): Promise<{ error: Response } | { error: null; userId: string | null; service: boolean }> {
+  const fail = (msg: string, status: number) =>
+    new Response(JSON.stringify({ error: msg }), {
+      status,
+      headers: { ...corsHeaders, "Content-Type": "application/json" },
+    });
+
+  if (isServiceCall(req)) return { error: null, userId: null, service: true };
+  const uid = await getUserId(req);
+  if (!uid) return { error: fail("Unauthenticated", 401) };
+  if (!(await hasAdminRole(uid))) return { error: fail("Forbidden", 403) };
+  return { error: null, userId: uid, service: false };
+}

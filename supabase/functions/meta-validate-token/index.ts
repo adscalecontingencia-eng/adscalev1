@@ -2,7 +2,7 @@
 // Request: { meta_app_id: uuid, token_type?: "user" | "system" }
 // Verbose logging is emitted at every step to help diagnose permission issues.
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
-import { requireStaff } from "../_shared/auth.ts";
+import { requireAdmin } from "../_shared/auth.ts";
 
 
 const corsHeaders = {
@@ -36,7 +36,7 @@ Deno.serve(async (req) => {
   };
 
   try {
-    const auth = await requireStaff(req, corsHeaders);
+    const auth = await requireAdmin(req, corsHeaders);
     if (auth.error) return auth.error;
 
     const { meta_app_id, token_type = "user" } = await req.json();

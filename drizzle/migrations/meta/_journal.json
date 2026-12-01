@@ -155,6 +155,13 @@
       "when": 1795569710083,
       "tag": "0021_restrict_has_role_enumeration",
       "breakpoints": true
+    },
+    {
+      "idx": 22,
+      "version": "7",
+      "when": 1796095627051,
+      "tag": "0022_staff_client_permissions_and_sub_client_guard",
+      "breakpoints": true
     }
   ]
 }

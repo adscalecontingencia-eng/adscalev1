@@ -16,6 +16,9 @@ const normalizePhone = (raw: string) => {
 };
 
 const SAFE_TERMS_VERSION_RE = /^[a-zA-Z0-9._-]{1,64}$/;
+// Public callers must not learn whether an e-mail already belongs to a client:
+// an already-registered e-mail gets exactly the same answer as a new signup.
+const SIGNUP_ACCEPTED = { success: true, pending_approval: true, referred_by: null };
 const SIGNUP_UNAVAILABLE_MSG =
   "Não foi possível concluir o cadastro com os dados informados. Caso já tenha conta, faça login ou recupere sua senha.";
 
@@ -94,15 +97,13 @@ Deno.serve(async (req) => {
       .maybeSingle();
 
     if (cliErr) return json({ error: "Erro ao consultar cadastro" }, 500);
-    if (existing?.auth_user_id) return json({ error: SIGNUP_UNAVAILABLE_MSG, code: "signup_unavailable" }, 400);
+    if (existing?.auth_user_id) return json(SIGNUP_ACCEPTED);
     // Pre-registered client (created by staff) without login: never let an unverified
     // public signup bind itself to it — staff must create the access from the admin panel.
     // A row left behind by an earlier failed self-signup (pending, filled by this form) may be reused.
     const isSignupLeftover = !!existing && !existing.auth_user_id
       && existing.approval_status === "pending" && !!existing.how_found_us;
-    if (existing && !isSignupLeftover) {
-      return json({ error: SIGNUP_UNAVAILABLE_MSG, code: "signup_unavailable" }, 400);
-    }
+    if (existing && !isSignupLeftover) return json(SIGNUP_ACCEPTED);
 
     // Validate agency signup target up front and never allow unverified public signup
     // to claim a pre-existing agency_sub_clients record by email.
@@ -120,9 +121,7 @@ Deno.serve(async (req) => {
           .eq("agency_client_id", agency_client_id)
           .ilike("email", normEmail)
           .maybeSingle();
-        if (existingSub) {
-          return json({ error: SIGNUP_UNAVAILABLE_MSG, code: "signup_unavailable" }, 400);
-        }
+        if (existingSub) return json(SIGNUP_ACCEPTED);
         validAgencyId = agency_client_id;
       }
     }
@@ -192,6 +191,7 @@ Deno.serve(async (req) => {
       console.error("createUser failed", authErr?.message);
       // Undo the row created by this attempt so the person can retry with another password.
       if (createdNow) await admin.from("clients").delete().eq("id", client.id).is("auth_user_id", null);
+      if (code === "signup_unavailable") return json(SIGNUP_ACCEPTED);
       return json({ error: msg, code }, 400);
     }
 
@@ -271,7 +271,7 @@ Deno.serve(async (req) => {
       metadata: { terms_version: cleanTermsVersion, phone: normalizedPhone, referral_code: normalizedRefCode || null, referrer_id: referrerId },
     });
 
-    return json({ success: true, pending_approval: true, referred_by: referrerId });
+    return json(SIGNUP_ACCEPTED);
   } catch (e) {
     console.error("unhandled error", e);
     return json({ error: "Erro interno. Tente novamente." }, 500);

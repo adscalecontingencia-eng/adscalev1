@@ -1,7 +1,7 @@
 // Exchanges the short-lived user access token stored in meta_apps for a long-lived one.
 // Request: { meta_app_id: uuid }
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
-import { requireStaff } from "../_shared/auth.ts";
+import { requireAdmin } from "../_shared/auth.ts";
 
 
 const corsHeaders = {
@@ -20,7 +20,7 @@ function sanitizeErr(msg: string): string {
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders });
   try {
-    const auth = await requireStaff(req, corsHeaders);
+    const auth = await requireAdmin(req, corsHeaders);
     if (auth.error) return auth.error;
 
     const { meta_app_id } = await req.json();

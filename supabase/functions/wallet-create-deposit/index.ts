@@ -111,7 +111,7 @@ Deno.serve(async (req) => {
     const payerEmail = isSandbox
       ? (Deno.env.get("MP_TEST_BUYER_EMAIL")?.trim() || "test_user_adscale@testuser.com")
       : normalizeLivePayerEmail(rawEmail);
-    log("payer", { isSandbox, payerEmail, name });
+    log("payer", { isSandbox, has_email: !!payerEmail, has_name: !!name });
 
     const externalReference = `dep-${Date.now()}-${crypto.randomUUID().slice(0, 8)}`;
     const idempotencyKey = crypto.randomUUID();
@@ -126,7 +126,7 @@ Deno.serve(async (req) => {
       payer: { email: payerEmail, first_name: isSandbox ? "APRO" : name },
       transactions: { payments: [{ amount: amountStr, payment_method: { id: "pix", type: "bank_transfer" } }] },
     };
-    log("MP request →", { url: "https://api.mercadopago.com/v1/orders", idempotencyKey, payload: mpPayload });
+    log("MP request →", { url: "https://api.mercadopago.com/v1/orders", idempotencyKey, payload: { ...mpPayload, payer: "[redacted]" } });
 
     const mpRes = await fetch("https://api.mercadopago.com/v1/orders", {
       method: "POST",

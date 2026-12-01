@@ -4414,6 +4414,7 @@ export type Database = {
         Args: { _invoice_id: string; _mp_payment_id?: string; _raw?: Json }
         Returns: Json
       }
+      staff_has_perm: { Args: { _perms: string[] }; Returns: boolean }
       upsert_deposit_finance: {
         Args: { _deposit_id: string; _status: string }
         Returns: undefined
