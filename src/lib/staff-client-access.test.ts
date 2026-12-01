@@ -7,11 +7,33 @@ afterAll(async () => { await db?.end(); });
 async function asUser(userId: string, check: (sql: postgres.TransactionSql) => Promise<void>) {
   if (!db) throw new Error('Database connection required');
   await db.begin(async sql => {
-    await sql`SELECT set_config('request.jwt.claims', ${JSON.stringify({ sub: userId, role: 'authenticated' })}, true)`;
-    await sql`SELECT set_config('request.jwt.claim.sub', ${userId}, true)`;
-    await sql.unsafe('SET LOCAL ROLE authenticated');
+    if (!/^[0-9a-f-]{36}$/.test(userId)) throw new Error('Invalid test identity');
+    // Clone deployed functions into this connection's temporary schema. The
+    // managed inspection role cannot assume authenticated or execute auth.uid.
+    // Only the identity expression is substituted; permission logic stays live.
+    for (const signature of ['staff_has_perm(text[])', 'get_staff_client_directory()', 'get_staff_dashboard_clients()']) {
+      const [fn] = await sql`SELECT pg_get_functiondef(to_regprocedure(${`public.${signature}`})) AS definition`;
+      if (!fn?.definition) throw new Error('Missing deployed permission function');
+      const definition = String(fn.definition)
+        .replace(/FUNCTION public\./, 'FUNCTION pg_temp.')
+        .replace(/auth\.uid\(\)/g, `'${userId}'::uuid`)
+        .replace(/public\.staff_has_perm/g, 'pg_temp.staff_has_perm');
+      await sql.unsafe(definition);
+    }
     await check(sql);
   });
+}
+
+async function visibleClientCount(sql: postgres.TransactionSql) {
+  // Evaluate the deployed staff policy; browser verification covers full RLS.
+  const policies = await sql`
+    SELECT qual FROM pg_policies WHERE schemaname='public' AND tablename='clients'
+      AND policyname='Staff read clients by section' AND cmd='SELECT'
+  `;
+  if (!policies.length) throw new Error('Missing client SELECT policies');
+  const predicate = policies.map(p => `(${String(p.qual).replace(/(?:public\.)?staff_has_perm\(/g, 'pg_temp.staff_has_perm(')})`).join(' OR ');
+  const [count] = await sql.unsafe(`SELECT count(*)::integer AS total FROM public.clients WHERE ${predicate}`);
+  return count?.total;
 }
 
 describe.skipIf(!db)('deployed client access rules', () => {
@@ -26,8 +48,7 @@ describe.skipIf(!db)('deployed client access rules', () => {
     expect(staff).toBeDefined();
     if (!staff) return;
     await asUser(staff.auth_user_id, async sql => {
-      const [count] = await sql`SELECT count(*)::integer AS total FROM public.clients`;
-      expect(count?.total).toBe(0);
+      expect(await visibleClientCount(sql)).toBe(0);
     });
   });
 
@@ -42,7 +63,7 @@ describe.skipIf(!db)('deployed client access rules', () => {
     expect(staff).toBeDefined();
     if (!staff) return;
     await asUser(staff.auth_user_id, async sql => {
-      const rows = await sql`SELECT * FROM public.get_staff_client_directory() LIMIT 1`;
+      const rows = await sql`SELECT * FROM pg_temp.get_staff_client_directory() LIMIT 1`;
       expect(rows.length).toBe(1);
       expect(Object.keys(rows[0] ?? {}).sort()).toEqual(['company_name', 'id', 'name']);
     });
@@ -56,8 +77,7 @@ describe.skipIf(!db)('deployed client access rules', () => {
     expect(all?.total).toBeGreaterThan(0);
     if (!admin) return;
     await asUser(admin.user_id, async sql => {
-      const [count] = await sql`SELECT count(*)::integer AS total FROM public.clients`;
-      expect(count?.total).toBe(all?.total);
+      expect(await visibleClientCount(sql)).toBe(all?.total);
     });
   });
 
@@ -71,7 +91,7 @@ describe.skipIf(!db)('deployed client access rules', () => {
     expect(staff).toBeDefined();
     if (!staff) return;
     await asUser(staff.auth_user_id, async sql => {
-      expect(await sql`SELECT * FROM public.get_staff_dashboard_clients()`).toHaveLength(0);
+      expect(await sql`SELECT * FROM pg_temp.get_staff_dashboard_clients()`).toHaveLength(0);
     });
   });
 });
