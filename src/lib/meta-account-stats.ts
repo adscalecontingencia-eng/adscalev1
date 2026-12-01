@@ -40,3 +40,18 @@ export function computeMetaStats(live: StatsAccount[], assignments: StatsAssignm
     unassigned: live.length - assignedIds.size,
   };
 }
+
+/**
+ * Status to show for an account outside the Meta Connections panel (e.g. a client's
+ * structure). The stored status is only trusted while Meta still returns the account;
+ * an "active" left over from an old sync must never be shown as active.
+ */
+export function displayStatuses<T extends StatsAccount>(accounts: T[]): Map<string, string> {
+  const liveIds = new Set(liveAccounts(accounts).map((a) => a.id));
+  const out = new Map<string, string>();
+  for (const a of accounts) {
+    const stored = a.status || "unknown";
+    out.set(a.id, stored === "active" && !liveIds.has(a.id) ? "unavailable" : stored);
+  }
+  return out;
+}

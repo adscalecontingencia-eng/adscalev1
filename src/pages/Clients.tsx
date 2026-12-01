@@ -14,6 +14,7 @@ import { supabase } from '@/integrations/supabase/client';
 import { functionErrorText } from '@/lib/function-error';
 import { toast } from 'sonner';
 import { useCommissionTiers, getTierPctFromTiers, tiersForClient, CommissionTier, tierOrderProblem } from '@/lib/commission-tiers';
+import { displayStatuses } from '@/lib/meta-account-stats';
 import { fetchAllRows } from '@/lib/fetch-all';
 import { useAuth } from '@/contexts/AuthContext';
 import { logAudit } from '@/lib/audit';
@@ -223,7 +224,7 @@ const Clients: React.FC = () => {
         .order('id').range(from, to)),
       fetchAllRows<any>((from, to) => supabase
         .from('meta_ad_accounts')
-        .select('id, meta_account_id, name, status, account_status')
+        .select('id, meta_account_id, name, status, account_status, last_synced_at, last_sync_error_code, archived_at')
         .order('id').range(from, to)),
       fetchAllRows<any>((from, to) => supabase
         .from('meta_ad_insights')
@@ -259,6 +260,9 @@ const Clients: React.FC = () => {
     };
     const accMeta = new Map<string, any>();
     (accRes.data || []).forEach((a: any) => accMeta.set(a.id, a));
+    // Status gravado só vale enquanto a Meta ainda devolve a conta; "active" antigo
+    // de conta arquivada/sem acesso não pode aparecer como ativa na estrutura.
+    const shownStatus = displayStatuses(accRes.data || []);
 
     const byClient: Record<string, { date: string; spend: number }[]> = {};
     const perAccByClient: Record<string, Record<string, { date: string; spend: number }[]>> = {};
@@ -290,7 +294,7 @@ const Clients: React.FC = () => {
         id: meta.id,
         meta_account_id: meta.meta_account_id,
         name: meta.name || meta.meta_account_id,
-        status: meta.status || 'unknown',
+        status: shownStatus.get(meta.id) || 'unknown',
         account_status: meta.account_status ?? null,
         spendByDay: (perAccByClient[a.client_id]?.[a.ad_account_id] || []),
       });

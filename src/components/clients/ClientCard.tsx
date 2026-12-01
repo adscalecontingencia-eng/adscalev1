@@ -696,7 +696,7 @@ export const ClientCard: React.FC<Props> = (props) => {
                                     : 'bg-destructive/10 text-destructive border-destructive/30'
                                 )}>
                                   {isActive ? <CheckCircle size={9} /> : <Ban size={9} />}
-                                  {isActive ? tr('admin.card.active') : (a.status || tr('admin.card.blocked'))}
+                                  {isActive ? tr('admin.card.active') : a.status === 'unavailable' ? tr('admin.card.unavailable') : (a.status || tr('admin.card.blocked'))}
                                 </span>
                               </td>
                               <td className="py-2 text-right tabular-nums font-semibold text-foreground">{fmt(a.spendPeriod)}</td>

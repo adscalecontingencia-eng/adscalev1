@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { liveAccounts, computeMetaStats } from "./meta-account-stats";
+import { liveAccounts, computeMetaStats, displayStatuses } from "./meta-account-stats";
 
 const now = "2026-11-02T20:00:00Z";
 const old = "2026-10-30T20:00:00Z";
@@ -34,5 +34,18 @@ describe("meta account stats", () => {
       { ad_account_id: "zzz-archived", client_id: "x" },
     ]);
     expect(s).toEqual({ total: 3, active: 1, blocked: 2, assigned: 1, unassigned: 2 });
+  });
+
+  it("never shows a stale 'active' for accounts Meta no longer returns", () => {
+    const st = displayStatuses([
+      { id: "a", status: "active", last_synced_at: now },
+      { id: "b", status: "active", last_synced_at: old, archived_at: now },
+      { id: "c", status: "active", last_synced_at: now, last_sync_error_code: 190 },
+      { id: "d", status: "blocked", last_synced_at: old, archived_at: now },
+    ]);
+    expect(st.get("a")).toBe("active");
+    expect(st.get("b")).toBe("unavailable");
+    expect(st.get("c")).toBe("unavailable");
+    expect(st.get("d")).toBe("blocked");
   });
 });
