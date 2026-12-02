@@ -255,6 +255,24 @@ export default function MetaApps() {
     await load();
   };
 
+  const toggleSync = async (app: MetaApp) => {
+    const nextStatus = app.status === "active" ? "inactive" : "active";
+    setAppBusy(app.id, "toggle-sync");
+    try {
+      const { error } = await supabase
+        .from("meta_apps")
+        .update({ status: nextStatus })
+        .eq("id", app.id);
+      if (error) throw error;
+      setApps((prev) => prev.map((item) => item.id === app.id ? { ...item, status: nextStatus } : item));
+      toast.success(tr(nextStatus === "active" ? 'meta.apps.syncEnabledToast' : 'meta.apps.syncDisabledToast', { name: app.label }));
+    } catch (e: any) {
+      toast.error(e.message || tr('meta.apps.syncToggleError'));
+    } finally {
+      setAppBusy(app.id, null);
+    }
+  };
+
   const updateClientApp = async (clientId: string, metaAppId: string | null) => {
     const { error } = await supabase
       .from("clients")
@@ -599,6 +617,31 @@ export default function MetaApps() {
                   <div className="rounded-md bg-secondary/40 border border-border px-2 py-1.5 col-span-2">
                     <div className="text-muted-foreground uppercase tracking-wider text-[9px]">User Access Token</div>
                     <div className="font-mono">{maskToken(app.user_access_token)}</div>
+                  </div>
+                </div>
+
+                <div className={`flex items-center justify-between gap-3 rounded-lg border px-3 py-2.5 ${
+                  app.status === "active" ? "border-primary/30 bg-primary/5" : "border-border bg-secondary/20"
+                }`}>
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-2 text-xs font-medium">
+                      <RefreshCw size={13} className={app.status === "active" ? "text-primary" : "text-muted-foreground"} />
+                      {tr('meta.apps.syncControl')}
+                    </div>
+                    <p className="mt-0.5 text-[11px] text-muted-foreground">
+                      {tr(app.status === "active" ? 'meta.apps.syncEnabledHint' : 'meta.apps.syncDisabledHint')}
+                    </p>
+                  </div>
+                  <div className="flex shrink-0 items-center gap-2">
+                    <span className={`text-[11px] font-medium ${app.status === "active" ? "text-primary" : "text-muted-foreground"}`}>
+                      {tr(app.status === "active" ? 'meta.apps.syncEnabled' : 'meta.apps.syncDisabled')}
+                    </span>
+                    <Switch
+                      checked={app.status === "active"}
+                      onCheckedChange={() => toggleSync(app)}
+                      disabled={!!currentBusy}
+                      aria-label={`${tr('meta.apps.syncControl')}: ${app.label}`}
+                    />
                   </div>
                 </div>
 
