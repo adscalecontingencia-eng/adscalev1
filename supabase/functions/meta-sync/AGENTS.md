@@ -1,0 +1,1 @@
+- Meta "API access blocked" is app-level: `isApiAccessBlocked()` makes meta-sync skip that app and write no per-account errors — retries worsen the block.
