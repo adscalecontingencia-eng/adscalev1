@@ -34,4 +34,4 @@
 - `agency_sub_clients.client_id` is set only by signup or staff (trigger guard) — it opens client data to the agency.
 - `client-signup` answers the same for new and existing e-mails; payment logs never hold payer e-mail/name.
 - Account `status='active'` counts only while Meta returns it: use `displayStatuses()`/`currentAccountStatus()` or `archived_at is null`.
-- Meta "API access blocked" (subcode 5258005) is an app-level block: `isApiAccessBlocked()` in `meta-sync/token-error.ts` makes the sync skip the rest of that app and never write per-account permission errors — retrying worsens the block and would hide healthy accounts.
+- Meta "API access blocked" is app-level: `isApiAccessBlocked()` makes meta-sync skip that app and write no per-account errors — retries worsen the block.
