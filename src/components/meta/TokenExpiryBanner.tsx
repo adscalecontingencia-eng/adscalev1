@@ -50,7 +50,7 @@ export default function TokenExpiryBanner() {
           <li key={a.id}>
             <span className="text-foreground font-medium">{a.label}</span>{" "}
             {a.revoked
-              ? tr(a.revoked === 'session_invalidated' ? 'meta.token.revokedSession' : a.revoked === 'checkpoint' ? 'meta.token.revokedCheckpoint' : 'meta.token.revokedOther')
+              ? tr(a.revoked === 'session_invalidated' ? 'meta.token.revokedSession' : a.revoked === 'checkpoint' ? 'meta.token.revokedCheckpoint' : a.revoked === 'api_blocked' ? 'meta.token.apiBlocked' : 'meta.token.revokedOther')
               : a.days <= 0
               ? tr('meta.token.expiredOn', { date: new Date(a.token_expires_at!).toLocaleDateString(getNumberLocale()) })
               : tr('meta.token.expiresIn', { count: a.days, date: new Date(a.token_expires_at!).toLocaleDateString(getNumberLocale()) })}

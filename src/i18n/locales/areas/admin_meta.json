@@ -162,7 +162,8 @@
     "revoked": "Token da Meta recusado pelo Facebook",
     "revokedSession": "— invalidado pelo Facebook antes do vencimento (senha do perfil alterada ou sessão encerrada por segurança). Gere um token novo.",
     "revokedCheckpoint": "— o perfil caiu em verificação de segurança do Facebook. Entre no Facebook com ele, conclua a verificação e gere um token novo.",
-    "revokedOther": "— o Facebook recusou este token. Gere um token novo."
+    "revokedOther": "— o Facebook recusou este token. Gere um token novo.",
+    "apiBlocked": "— a Meta bloqueou o acesso deste aplicativo à API de anúncios. O token continua válido: gerar outro não resolve. Abra o aplicativo em developers.facebook.com, resolva as ações exigidas e confira se o perfil não está restrito."
    },
    "guide": {
     "h1": "Antes de qualquer coisa: <b>garanta que o System User existe</b> e que ele tem acesso às contas de anúncio que você quer sincronizar.",
@@ -862,7 +863,8 @@
     "revoked": "Meta token rejected by Facebook",
     "revokedSession": "— invalidated by Facebook before its expiry date (profile password changed or session closed for security). Generate a new token.",
     "revokedCheckpoint": "— the profile hit a Facebook security check. Log in to Facebook with it, complete the check and generate a new token.",
-    "revokedOther": "— Facebook rejected this token. Generate a new token."
+    "revokedOther": "— Facebook rejected this token. Generate a new token.",
+    "apiBlocked": "— Meta blocked this app's access to the ads API. The token is still valid: a new one will not help. Open the app at developers.facebook.com, resolve the required actions and check that the profile is not restricted."
    },
    "guide": {
     "h1": "First of all: <b>make sure the System User exists</b> and that it has access to the ad accounts you want to sync.",
@@ -1562,7 +1564,8 @@
     "revoked": "Token de Meta rechazado por Facebook",
     "revokedSession": "— invalidado por Facebook antes del vencimiento (contraseña del perfil cambiada o sesión cerrada por seguridad). Genera un token nuevo.",
     "revokedCheckpoint": "— el perfil entró en verificación de seguridad de Facebook. Entra en Facebook con él, completa la verificación y genera un token nuevo.",
-    "revokedOther": "— Facebook rechazó este token. Genera un token nuevo."
+    "revokedOther": "— Facebook rechazó este token. Genera un token nuevo.",
+    "apiBlocked": "— Meta bloqueó el acceso de esta aplicación a la API de anuncios. El token sigue siendo válido: generar otro no lo resuelve. Abre la aplicación en developers.facebook.com, resuelve las acciones requeridas y comprueba que el perfil no esté restringido."
    },
    "guide": {
     "h1": "Antes que nada: <b>asegúrate de que el System User exista</b> y de que tenga acceso a las cuentas publicitarias que quieres sincronizar.",

@@ -4,6 +4,7 @@ import { classifyTokenError, tokenProblemsByApp, describeTokenFailure } from '..
 const invalidated = 'Meta API error: {"message":"Error validating access token: The session has been invalidated because the user changed their password or Facebook has changed the session for security reasons.","type":"OAuthException","code":190,"error_subcode":460,"fbtrace_id":"x"}';
 const checkpoint = 'Meta API error: {"message":"You cannot access the app till you log in to www.facebook.com and follow the instructions given.","type":"OAuthException","code":190,"error_subcode":459}';
 const expired = 'Meta API error: {"message":"The token has expired on Sunday, 30-Aug-26 14:38:44 PDT.","type":"OAuthException","code":190,"fbtrace_id":"y"}';
+const apiBlocked = 'Meta API error: {"message":"API access blocked.","type":"OAuthException","code":200,"error_subcode":5258005,"fbtrace_id":"z"}';
 const rateLimit = 'Meta API error: {"message":"Application request limit reached","type":"OAuthException","code":4}';
 
 describe('classifyTokenError', () => {
@@ -33,5 +34,15 @@ describe('describeTokenFailure', () => {
   });
   it('returns nothing when no token error happened', () => {
     expect(describeTokenFailure([{ app: 'A', token: 'Usuário', erro: rateLimit }])).toBeNull();
+  });
+});
+
+describe('API access blocked by Meta', () => {
+  it('is reported as an app block, not as a bad token', () => {
+    expect(classifyTokenError(apiBlocked)).toBe('api_blocked');
+    const msg = describeTokenFailure([{ app: 'PERFIL - BKP 04', token: 'Usuário', detail: apiBlocked }])!;
+    expect(msg).toContain('A Meta bloqueou o acesso à API de anúncios do aplicativo PERFIL - BKP 04');
+    expect(msg).toContain('gerar outro token não resolve');
+    expect(msg).not.toContain('gere um token novo');
   });
 });

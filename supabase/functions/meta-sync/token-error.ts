@@ -2,7 +2,7 @@
 // diga POR QUE o token parou — um token pode ser invalidado pelo Facebook muito
 // antes da data de vencimento (troca de senha, checkpoint de segurança).
 
-export type TokenProblem = "session_invalidated" | "checkpoint" | "expired" | "invalid";
+export type TokenProblem = "session_invalidated" | "checkpoint" | "expired" | "invalid" | "api_blocked";
 
 export type TokenErrorEntry = {
   app?: string | null;
@@ -21,9 +21,18 @@ export type AppTokenProblem = {
 
 const USER_LABEL = "Usuário";
 
+/** A Meta bloqueou o acesso do aplicativo (ou do perfil dono do token) à API de
+ *  anúncios. Não é token vencido nem falta de permissão numa conta: nenhuma
+ *  chamada passa até o bloqueio ser resolvido na Meta, então insistir só piora. */
+export function isApiAccessBlocked(message: string | null | undefined): boolean {
+  const text = String(message || "");
+  return /API access blocked/i.test(text) || /"error_subcode"\s*:\s*5258005\b/.test(text);
+}
+
 export function classifyTokenError(message: string | null | undefined): TokenProblem | null {
   const text = String(message || "");
   if (!text) return null;
+  if (isApiAccessBlocked(text)) return "api_blocked";
   const isAuth = /"code"\s*:\s*190\b/.test(text) || /OAuthException/.test(text)
     || /Error validating access token/i.test(text);
   if (!isAuth) return null;
@@ -57,12 +66,17 @@ const REASON: Record<TokenProblem, string> = {
     "está bloqueado porque o perfil caiu em verificação de segurança do Facebook (checkpoint)",
   expired: "está vencido",
   invalid: "foi recusado pelo Facebook como inválido",
+  api_blocked: "está com o acesso à API de anúncios bloqueado pela Meta",
 };
 
 /** Mensagem clara para o job quando a sincronização falha por causa de token. */
 export function describeTokenFailure(entries: TokenErrorEntry[]): string | null {
   const problems = tokenProblemsByApp(entries);
   if (problems.length === 0) return null;
+  const blocked = problems.filter((p) => (p.user ?? p.system) === "api_blocked");
+  if (blocked.length === problems.length) {
+    return `Falhou: nenhuma conta sincronizada. A Meta bloqueou o acesso à API de anúncios do aplicativo ${blocked.map((p) => p.app).join(", ")} ("API access blocked"). O token continua válido — gerar outro token não resolve. Abra o aplicativo em developers.facebook.com e resolva as ações exigidas, e confira se o perfil não está restrito. A sincronização parou neste aplicativo para não agravar o bloqueio.`.slice(0, 700);
+  }
   const parts = problems.map((p) => {
     const main = p.user ?? p.system!;
     const which = p.user ? "o token do perfil" : "o System User Token";

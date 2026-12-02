@@ -13,7 +13,7 @@
 // Optional: { app_ids: ["uuid", ...] } restricts the run to a subset of apps.
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { createFxConverter, convertInsightRow } from "./fx.ts";
-import { describeTokenFailure, tokenProblemsByApp } from "./token-error.ts";
+import { describeTokenFailure, isApiAccessBlocked, tokenProblemsByApp } from "./token-error.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -916,6 +916,8 @@ type AccountsSyncState = {
   systemUserIndex?: number;
   /** Timestamp (ms) até quando cada app está em cooldown por rate-limit. */
   appCooldownUntil?: Record<string, number>;
+  /** Apps cujo acesso à API foi bloqueado pela Meta nesta sincronização. */
+  blockedApps?: string[];
   /** BMs retornadas por /me/businesses por app (para remover as que saíram do perfil). */
   seenBms?: Record<string, string[]>;
   bmFetchAttempts?: Record<string, number>;
@@ -1380,6 +1382,16 @@ async function runAccountsSyncJobResumable(supabase: any, jobId: string, appIds?
   state.loops += 1;
   const deadline = Date.now() + RESUMABLE_SLICE_MS;
 
+  // "API access blocked" vale para o aplicativo inteiro: depois da primeira
+  // recusa, as demais chamadas do app só agravariam o bloqueio na Meta.
+  const appIsApiBlocked = (label: string) => {
+    if (state.blockedApps?.includes(label)) return true;
+    const hit = [...stageEvents, ...actualErrors].some((e: any) => e?.app === label && isApiAccessBlocked(e?.erro || e?.detail));
+    if (hit) state.blockedApps = [...(state.blockedApps || []), label];
+    return hit;
+  };
+  const API_BLOCKED_DETAIL = "Meta bloqueou o acesso à API deste aplicativo; demais etapas puladas";
+
   const persist = async (event?: SyncStageEvent) => {
     if (event) upsertStageEvent(stageEvents, event);
     const statusLabel = event?.status === "running" ? "Varrendo" : event?.status === "done" ? "Concluído" : event?.status === "error" ? "Erro" : event?.status === "skipped" ? "Ignorado" : "Sincronizando";
@@ -1408,6 +1420,13 @@ async function runAccountsSyncJobResumable(supabase: any, jobId: string, appIds?
     }
 
     const currentApp = apps[fastAppIndex];
+    if (appIsApiBlocked(currentApp.label)) {
+      await persist({ app: currentApp.label, endpoint: "bloqueio Meta", status: "skipped", detail: API_BLOCKED_DETAIL });
+      state.fastAppIndex = fastAppIndex + 1;
+      state.fastChoiceIndex = 0;
+      state.fastEndpointIndex = 0;
+      continue;
+    }
     const cooldownTs = state.appCooldownUntil?.[currentApp.label] || 0;
     if (cooldownTs && Date.now() < cooldownTs) {
       const remainingMin = Math.ceil((cooldownTs - Date.now()) / 60000);
@@ -1586,6 +1605,18 @@ async function runAccountsSyncJobResumable(supabase: any, jobId: string, appIds?
     }
 
     const app = apps[state.appIndex];
+    if (appIsApiBlocked(app.label)) {
+      if (!actualErrors.some((er: any) => er?.app === app.label && isApiAccessBlocked(er?.erro))) {
+        actualErrors.push({ app: app.label, token: "Usuário", erro: "API access blocked.", code: 200 });
+      }
+      await persist({ app: app.label, endpoint: "bloqueio Meta", status: "skipped", detail: API_BLOCKED_DETAIL });
+      state.appIndex += 1;
+      state.choiceIndex = 0;
+      state.phase = ACCOUNT_PHASES[0];
+      state.bmIndex = 0;
+      state.edgeIndex = 0;
+      continue;
+    }
     // Se este app está em cooldown (quota estourada em fatia anterior), pula
     // sem gastar novas chamadas — o job segue completando os outros apps.
     const cooldownTs = state.appCooldownUntil?.[app.label] || 0;
@@ -2334,6 +2365,9 @@ Deno.serve(async (req) => {
       const normId = (v: string) => String(v || "").replace(/^act_/, "");
       const bulkRows = new Map<string, any[]>();
       const bulkCovered = new Set<string>();
+      // Tokens de apps com acesso à API bloqueado pela Meta: não insistir conta
+      // a conta nem marcar as contas como "sem permissão" (o problema é do app).
+      const blockedTokens = new Set<string>();
       if ((accounts || []).length > 0) {
         const insightFields = "date_start,spend,impressions,clicks,cpm,cpc,ctr,reach,actions,action_values";
         const tr = encodeURIComponent(JSON.stringify({ since, until }));
@@ -2351,6 +2385,10 @@ Deno.serve(async (req) => {
               }
             } catch (e) {
               console.warn(`[sync_insights] lote falhou (${app.label}/${choice.label}):`, (e as Error).message?.slice(0, 200));
+              if (isApiAccessBlocked((e as Error).message)) {
+                for (const c of tokenChoicesForApp(app)) blockedTokens.add(c.token);
+                break;
+              }
               if (e instanceof MetaQuotaExceeded) break;
             }
           }
@@ -2365,6 +2403,7 @@ Deno.serve(async (req) => {
       // Cotações do período para contas que não estão em dólar.
       const fx = await createFxConverter(list.map((a: any) => a.currency || "USD"), since, until);
 
+      let blockedSkipped = 0;
       const worker = async () => {
         while (true) {
           const i = idx++;
@@ -2373,7 +2412,12 @@ Deno.serve(async (req) => {
           // Tenta system-user token primeiro; se falhar por permissão (#200),
           // tenta o user access token do mesmo app. Só a partir do 3º candidato
           // (tokens de outros apps) é que evitamos, para não estourar a cota.
-          const tokens = tokenCandidates(apps, acc.meta_app_id).slice(0, 2);
+          const candidates = tokenCandidates(apps, acc.meta_app_id).slice(0, 2);
+          const tokens = candidates.filter((t) => !blockedTokens.has(t));
+          if (candidates.length > 0 && tokens.length === 0) {
+            blockedSkipped += 1;
+            continue;
+          }
           if (tokens.length === 0) {
             errors.push({ account: acc.name, erro: "Sem token disponível" });
             await supabase.from("meta_ad_accounts").update({
@@ -2409,6 +2453,7 @@ Deno.serve(async (req) => {
               } catch (e) {
                 lastError = e;
                 const em = (e as Error).message || "";
+                if (isApiAccessBlocked(em)) blockedTokens.add(tok);
                 const mm = em.match(/"code"\s*:\s*(\d+)/);
                 attempts.push({
                   source,
@@ -2478,6 +2523,11 @@ Deno.serve(async (req) => {
 
           } catch (e) {
             const msg = (e as Error).message || "";
+            if (isApiAccessBlocked(msg)) {
+              // Bloqueio do aplicativo, não da conta: mantém o estado da conta.
+              blockedSkipped += 1;
+              continue;
+            }
             errors.push({ account: acc.name, erro: msg });
             let code: number | null = null;
             const m = msg.match(/"code"\s*:\s*(\d+)/);
@@ -2517,7 +2567,10 @@ Deno.serve(async (req) => {
         aplicativos: apps.length,
         contas: list.length,
         linhas_upsertadas: totalRows,
-        erros: errors,
+        erros: blockedSkipped > 0
+          ? [{ account: "Aplicativo Meta", erro: `A Meta bloqueou o acesso à API de anúncios do aplicativo ("API access blocked"); ${blockedSkipped} conta(s) não tiveram os gastos atualizados. O token continua válido — resolva as ações exigidas no aplicativo em developers.facebook.com.` }, ...errors]
+          : errors,
+        api_bloqueada: blockedSkipped > 0,
         contas_stale: staleAccounts.length,
         contas_stale_nomes: staleAccounts.slice(0, 20).map((a: any) => a.name),
       });
