@@ -2,13 +2,12 @@ import LanguageSwitcher from "@/components/LanguageSwitcher";
 import { tr } from '@/i18n';
 import { trHtml } from "@/i18n";
 import React, { useState } from "react";
-import { useNavigate, Link } from "react-router-dom";
+import { Link } from "react-router-dom";
 import { motion } from "framer-motion";
 import { Mail, Lock, User, Phone, AlertCircle, CheckCircle2, Handshake } from "lucide-react";
 import AdScaleLogo from "@/components/AdScaleLogo";
 
 const PartnerSignup: React.FC = () => {
-  const navigate = useNavigate();
   const [form, setForm] = useState({ name: "", email: "", password: "", confirm: "", whatsapp_phone: "", pix_key: "" });
   const [error, setError] = useState("");
   const [submitting, setSubmitting] = useState(false);
@@ -37,7 +36,6 @@ const PartnerSignup: React.FC = () => {
       const data = await res.json().catch(() => ({}));
       if (!res.ok || data?.error) throw new Error(data?.error || tr('ptn.httpErr', { status: res.status }));
       setDone(true);
-      setTimeout(() => navigate("/login"), 2500);
     } catch (e: any) {
       setError(e.message || tr('ptn.signupErr'));
     } finally {
@@ -52,8 +50,11 @@ const PartnerSignup: React.FC = () => {
           <div className="w-16 h-16 mx-auto rounded-full bg-primary/15 border border-primary/40 flex items-center justify-center mb-4">
             <CheckCircle2 size={32} className="text-primary" />
           </div>
-          <h2 className="font-display text-xl font-bold text-foreground mb-2">{tr('ptn.done')}</h2>
-          <p className="text-sm text-muted-foreground">{tr('ptn.redirecting')}</p>
+          <h2 className="font-display text-xl font-bold text-foreground mb-2">{tr('ptn.confirmEmailTitle')}</h2>
+          <p className="text-sm text-muted-foreground mb-5">{tr('ptn.confirmEmailBody', { email: form.email.trim() })}</p>
+          <Link to="/login" className="inline-flex bg-primary text-primary-foreground font-semibold px-5 py-2.5 rounded-xl hover:brightness-110 transition-all">
+            {tr('ptn.login')}
+          </Link>
         </motion.div>
       </div>
     );

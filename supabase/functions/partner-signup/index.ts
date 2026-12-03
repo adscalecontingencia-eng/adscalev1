@@ -1,4 +1,5 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
+import { createUserPendingEmailConfirmation } from "../_shared/signup-email.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -74,16 +75,19 @@ Deno.serve(async (req) => {
       createdNow = true;
     }
 
-    const { data: createdUser, error: authErr } = await admin.auth.admin.createUser({
+    const { data: createdUser, error: authErr } = await createUserPendingEmailConfirmation(admin, {
       email: normEmail,
       password,
-      email_confirm: true,
-      user_metadata: { name, role: "partner" },
+      name: name.trim(),
+      role: "partner",
     });
     if (authErr || !createdUser.user) {
       // Undo the row created by this attempt so the person can retry with another password.
       if (createdNow) await admin.from("partners").delete().eq("id", partnerId).is("auth_user_id", null);
-      console.error("partner createUser failed", authErr?.message);
+      console.error("partner signup failed", authErr?.message);
+      if (authErr?.code === "confirmation_email_failed") {
+        return json({ error: authErr.message, code: authErr.code }, 500);
+      }
       return json(authErrorMessage(authErr, "Erro ao criar usuário. Tente novamente."), 400);
     }
 
@@ -108,7 +112,7 @@ Deno.serve(async (req) => {
       user_agent: ua,
     });
 
-    return json({ success: true });
+    return json({ success: true, requires_email_confirmation: true });
   } catch (e) {
     console.error("unhandled error", e);
     return json({ error: "Erro interno. Tente novamente." }, 500);

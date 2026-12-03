@@ -1,12 +1,11 @@
 import React, { useState } from "react";
 import { tr } from '@/i18n';
-import { useNavigate, Link } from "react-router-dom";
+import { Link } from "react-router-dom";
 import { motion } from "framer-motion";
 import { Mail, Lock, AlertCircle, CheckCircle2, Phone, User, ShoppingBag } from "lucide-react";
 import AdScaleLogo from "@/components/AdScaleLogo";
 
 const MarketplaceSignup: React.FC = () => {
-  const navigate = useNavigate();
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [phone, setPhone] = useState("");
@@ -41,7 +40,6 @@ const MarketplaceSignup: React.FC = () => {
       const data = await res.json().catch(() => ({}));
       if (!res.ok || data?.error) throw new Error(data?.error || tr('auth.signup.httpErr', { s: res.status }));
       setDone(true);
-      setTimeout(() => navigate("/login?next=marketplace"), 2500);
     } catch (e: any) {
       setError(e.message || tr('auth.signup.err'));
     } finally {
@@ -56,8 +54,11 @@ const MarketplaceSignup: React.FC = () => {
           <div className="w-16 h-16 mx-auto rounded-full bg-primary/15 border border-primary/40 flex items-center justify-center mb-4">
             <CheckCircle2 size={32} className="text-primary" />
           </div>
-          <h2 className="font-display text-xl font-bold text-foreground mb-2">{tr('auth.signup.done')}</h2>
-          <p className="text-sm text-muted-foreground">{tr('auth.signup.redirect')}</p>
+          <h2 className="font-display text-xl font-bold text-foreground mb-2">{tr('auth.signup.confirmEmailTitle')}</h2>
+          <p className="text-sm text-muted-foreground mb-5">{tr('auth.signup.confirmEmailBody', { email: email.trim() })}</p>
+          <Link to="/login?next=marketplace" className="inline-flex bg-primary text-primary-foreground font-semibold px-5 py-2.5 rounded-xl hover:brightness-110 transition-all">
+            {tr('auth.signup.login')}
+          </Link>
         </motion.div>
       </div>
     );

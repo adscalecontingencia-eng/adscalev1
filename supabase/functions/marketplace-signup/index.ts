@@ -1,4 +1,5 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
+import { createUserPendingEmailConfirmation } from "../_shared/signup-email.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -59,14 +60,18 @@ Deno.serve(async (req) => {
     const dup = existing?.users?.find((u) => (u.email || "").toLowerCase() === normEmail);
     if (dup) return json({ error: "Este e-mail já está cadastrado. Faça login." }, 409);
 
-    const { data: created, error: authErr } = await admin.auth.admin.createUser({
+    const { data: created, error: authErr } = await createUserPendingEmailConfirmation(admin, {
       email: normEmail,
       password,
-      email_confirm: true,
-      user_metadata: { name: name.trim(), role: "marketplace_client", phone: normalizedPhone },
+      name: name.trim(),
+      role: "marketplace_client",
+      phone: normalizedPhone,
     });
     if (authErr || !created.user) {
-      console.error("marketplace createUser failed", authErr?.message);
+      console.error("marketplace signup failed", authErr?.message);
+      if (authErr?.code === "confirmation_email_failed") {
+        return json({ error: authErr.message, code: authErr.code }, 500);
+      }
       return json(authErrorMessage(authErr, "Erro ao criar usuário. Tente novamente."), 400);
     }
 
@@ -97,7 +102,7 @@ Deno.serve(async (req) => {
       user_agent: ua,
     });
 
-    return json({ success: true });
+    return json({ success: true, requires_email_confirmation: true });
   } catch (e) {
     console.error("unhandled error", e);
     return json({ error: "Erro interno. Tente novamente." }, 500);
